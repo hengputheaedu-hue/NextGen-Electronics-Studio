@@ -1,0 +1,75 @@
+# Build and Installation Guide (Windows 10 / 11 x64)
+
+---
+
+## 1. Development Environment Prerequisites
+
+### Verified Present on Current Machine (2026-12-18)
+- **OS:** Windows 11 (NT 10.0.26100.9711, 24H2, AMD64)
+- **Disk Space:** ~70.67 GB free on `C:\`
+- **Git:** `2.56.1.windows.1`
+- **Node.js / npm:** `v26.14.0` / `11.21.3`
+- **Microsoft Edge WebView2 Runtime:** `159.0.4402.55`
+
+### Required Before Phase 1 (Tauri 2 / Rust Compilation)
+1. **Microsoft Visual Studio C++ Build Tools**
+   - Download from [visualstudio.microsoft.com/visual-cpp-build-tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
+   - Select workload: **Desktop development with C++** (includes MSVC v143+ toolset and Windows 10/11 SDK).
+2. **Rust Toolchain (`rustup`)**
+   - Download and run `rustup-init.exe` from [rust-lang.org/tools/install](https://www.rust-lang.org/tools/install).
+   - Accept default `stable-x86_64-pc-windows-msvc` target.
+   - Verify in a new PowerShell session:
+     ```powershell
+     rustc --version
+     cargo --version
+     ```
+
+### Required Before Phase 4 (Real Arduino Firmware Compilation)
+3. **Arduino CLI (`arduino-cli`)**
+   - Install via official release binary or `winget install ArduinoSA.CLI`.
+   - Install the AVR board core (one-time online setup; afterwards compiles 100% offline):
+     ```powershell
+     arduino-cli core update-index
+     arduino-cli core install arduino:avr
+     arduino-cli core list
+     ```
+
+### Optional (Phase 6 Extended Hardware Simulation)
+- **Renode** (MIT): Windows release from Antmicro for STM32 / RP2040 simulation.
+- **Espressif QEMU** (GPLv2): Official Espressif QEMU release for ESP32 simulation.
+- **ngspice** (BSD): Official Windows binary for analog SPICE simulation.
+
+---
+
+## 2. Installing Dependencies & Running Locally *(Available Starting Phase 1)*
+
+```powershell
+# 1. Install workspace JavaScript/TypeScript dependencies
+npm install
+
+# 2. Build shared schema packages
+npm run build:packages
+
+# 3. Run unit tests (TypeScript)
+npm test
+
+# 4. Run Rust backend tests
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+# 5. Launch desktop application in development mode
+npm run tauri:dev
+```
+
+---
+
+## 3. Building Windows Installers *(Phase 8 / Release)*
+
+Tauri 2 bundles both **NSIS (`.exe`)** and **MSI (`.msi`)** installers:
+
+```powershell
+npm run tauri:build
+```
+
+Generated artifacts:
+- NSIS Installer: `apps/desktop/src-tauri/target/release/bundle/nsis/NEXTGEN-Electronics-Studio_<version>_x64-setup.exe`
+- MSI Installer: `apps/desktop/src-tauri/target/release/bundle/msi/NEXTGEN-Electronics-Studio_<version>_x64_en-US.msi`

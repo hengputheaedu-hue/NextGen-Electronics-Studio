@@ -1,0 +1,65 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build & TypeScript outputs
+dist/
+build/
+out/
+*.tsbuildinfo
+.vite/
+
+# Rust / Cargo / Tauri
+target/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+**/*.rs.bk
+
+# Databases & local runtime state
+*.db
+*.db-shm
+*.db-wal
+*.db.bak.*
+*.sqlite
+*.sqlite3
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Secrets & Environment variables (NEVER commit API keys)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Testing & Coverage
+coverage/
+.vitest/
+test-results/
+playwright-report/
+
+# Temporary / Staging builds
+.build/
+.backups/
+*.tmp
+*.temp
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

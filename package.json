@@ -1,0 +1,22 @@
+{
+  "name": "nextgen-electronics-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NEXTGEN Electronics Studio — Professional 3D Electronics Design, Microcontroller Programming & Simulation Desktop Application",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "simulation/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "build:packages": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "tauri:dev": "npm --workspace @nextgen/desktop run tauri dev",
+    "tauri:build": "npm --workspace @nextgen/desktop run tauri build"
+  }
+}
