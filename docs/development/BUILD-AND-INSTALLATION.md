@@ -10,8 +10,12 @@
 - **Git:** `2.56.1.windows.1`
 - **Node.js / npm:** `v26.14.0` / `11.21.3`
 - **Microsoft Edge WebView2 Runtime:** `159.0.4402.55`
+- **Visual Studio C++ Build Tools:** `Visual Studio Build Tools 2022` (`17.14.38010.16`) + Windows SDK `10.0.26100.0`
+- **Rust Toolchain:** `rustup 1.29.3`, `rustc 1.100.1`, `cargo 1.100.1` (`x86_64-pc-windows-msvc`)
 
-### Required Before Phase 1 (Tauri 2 / Rust Compilation)
+> **Windows Smart App Control / Application Control Note:** Local Rust/Tauri development runs unsigned binaries generated during compilation (`build.rs`, `cargo test`, `tauri dev`). If Windows reports `An Application Control policy has blocked this file`, ensure Windows Security Smart App Control or WDAC allows local developer builds.
+
+### Required Before Phase 1 (Fresh Windows Machines)
 1. **Microsoft Visual Studio C++ Build Tools**
    - Download from [visualstudio.microsoft.com/visual-cpp-build-tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
    - Select workload: **Desktop development with C++** (includes MSVC v143+ toolset and Windows 10/11 SDK).
