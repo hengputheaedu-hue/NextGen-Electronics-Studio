@@ -5,7 +5,8 @@
   "description": "NEXTGEN Electronics Studio — Professional 3D Electronics Design, Microcontroller Programming & Simulation Desktop Application",
   "workspaces": [
     "packages/*",
-    "apps/desktop"
+    "apps/desktop",
+    "simulation/workers"
   ],
   "engines": {
     "node": ">=20.0.0",

@@ -14,6 +14,9 @@ export default defineConfig({
           if (id.includes('node_modules/three') || id.includes('node_modules/@react-three')) {
             return 'three-vendor';
           }
+          if (id.includes('node_modules/monaco-editor')) {
+            return 'monaco-core';
+          }
         },
       },
     },

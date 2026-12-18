@@ -9,12 +9,27 @@ import {
   type Vec3,
 } from '@nextgen/circuit-schema';
 import {
+  MVP_COMPONENT_CATALOG,
   MVP_COMPONENT_MAP,
   getComponentDefinition,
   type PinType,
 } from '@nextgen/component-schema';
 import type { ProjectDocument } from '@nextgen/project-schema';
-import { studioApi } from '../services/studioApi';
+import type {
+  GpioPinState,
+  PeripheralStateFrame,
+  SimulationSessionState,
+} from '@nextgen/simulation-protocol';
+import {
+  studioApi,
+  type CompilerDiagnostic,
+  type FirmwareFileEntry,
+  type SimDiagnosticPayload,
+  type SimSerialPayload,
+  type SimStateFramePayload,
+  type SimStatusPayload,
+  type ToolchainStatus,
+} from '../services/studioApi';
 import {
   updaterService,
   type AvailableUpdateInfo,
@@ -66,6 +81,27 @@ export interface StudioStoreState {
   updateProgress: UpdateDownloadProgress | null;
   updateMessage: string | null;
 
+  // Phase 4: Toolchain & Firmware Build State
+  toolchainStatus: ToolchainStatus | null;
+  firmwareFiles: FirmwareFileEntry[];
+  activeFirmwareFile: string;
+  isCompiling: boolean;
+  compileSucceeded: boolean | null;
+  buildOutput: string;
+  compilerDiagnostics: CompilerDiagnostic[];
+  lastCompiledHexPath: string | null;
+  lastFlashBytes: number | null;
+  lastRamBytes: number | null;
+
+  // Phase 5: Out-of-Process Simulation State
+  simMode: 'firmware' | 'visual';
+  simState: SimulationSessionState;
+  simTimeUs: number;
+  simCycles: number;
+  simGpio: Record<string, GpioPinState>;
+  simPeripherals: Record<string, PeripheralStateFrame>;
+  serialOutput: string;
+
   bootstrap: () => Promise<void>;
   refreshProjects: () => Promise<void>;
   createNewProject: (request: CreateProjectRequest) => Promise<LoadedProjectWorkspace>;
@@ -113,6 +149,30 @@ export interface StudioStoreState {
   checkForUpdates: () => Promise<void>;
   installAvailableUpdate: () => Promise<void>;
   dismissUpdateBanner: () => void;
+
+  // Phase 4 & 5 Actions
+  refreshToolchainStatus: () => Promise<void>;
+  refreshFirmwareFiles: () => Promise<void>;
+  selectFirmwareFile: (relativePath: string) => Promise<void>;
+  createFirmwareFile: (fileName: string) => Promise<void>;
+  compileActiveFirmware: () => Promise<string | null>;
+  setSimMode: (mode: 'firmware' | 'visual') => void;
+  startActiveSimulation: () => Promise<void>;
+  pauseSimulation: () => Promise<void>;
+  resumeSimulation: () => Promise<void>;
+  stopSimulation: () => Promise<void>;
+  resetSimulation: () => Promise<void>;
+  sendSerialInput: (data: string) => Promise<void>;
+  clearSerialOutput: () => void;
+  injectPeripheralInput: (
+    instanceId: string,
+    inputType: 'button_press' | 'button_release' | 'potentiometer_set',
+    value: number | boolean
+  ) => Promise<void>;
+  applySimStatus: (payload: SimStatusPayload) => void;
+  applySimStateFrame: (payload: SimStateFramePayload) => void;
+  appendSerialTx: (payload: SimSerialPayload) => void;
+  applySimDiagnostic: (payload: SimDiagnosticPayload) => void;
 }
 
 function applyDocumentTheme(theme: ThemeMode) {
@@ -246,13 +306,33 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   updateProgress: null,
   updateMessage: null,
 
+  toolchainStatus: null,
+  firmwareFiles: [],
+  activeFirmwareFile: 'firmware/src/main.cpp',
+  isCompiling: false,
+  compileSucceeded: null,
+  buildOutput: '',
+  compilerDiagnostics: [],
+  lastCompiledHexPath: null,
+  lastFlashBytes: null,
+  lastRamBytes: null,
+
+  simMode: 'firmware',
+  simState: 'stopped',
+  simTimeUs: 0,
+  simCycles: 0,
+  simGpio: {},
+  simPeripherals: {},
+  serialOutput: '',
+
   bootstrap: async () => {
     set({ isBusy: true, errorBanner: null });
     try {
-      const [appInfo, settings, projects] = await Promise.all([
+      const [appInfo, settings, projects, toolchainStatus] = await Promise.all([
         studioApi.getAppInfo(),
         studioApi.getSettings(),
         studioApi.listProjects(),
+        studioApi.detectToolchain(),
       ]);
 
       const savedTheme = settings.theme === 'light' ? 'light' : 'dark';
@@ -273,6 +353,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
         gridSnapMm: savedGrid,
         defaultProjectsDir: savedDir,
         projects,
+        toolchainStatus,
         isBusy: false,
         statusMessage: `Loaded ${projects.length} indexed project${projects.length === 1 ? '' : 's'}`,
         logs: [
@@ -1075,4 +1156,352 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       }));
     }
   },
+
+  refreshToolchainStatus: async () => {
+    try {
+      const toolchainStatus = await studioApi.detectToolchain();
+      set({ toolchainStatus });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set((s) => ({ logs: [...s.logs, makeLog('warning', 'Toolchain', msg)] }));
+    }
+  },
+
+  refreshFirmwareFiles: async () => {
+    const ws = get().activeWorkspace;
+    if (!ws || ws.project.projectId === 'sandbox-uno-blink' || !studioApi.isNativeRuntime()) {
+      set({
+        firmwareFiles: ws
+          ? [
+              {
+                relativePath: ws.project.firmware.entryFile,
+                name: ws.project.firmware.entryFile.split('/').pop() ?? 'main.cpp',
+                sizeBytes: ws.firmwareEntryContent.length,
+              },
+            ]
+          : [],
+      });
+      return;
+    }
+    try {
+      const files = await studioApi.listFirmwareFiles(ws.rootPath);
+      set({
+        firmwareFiles: files,
+        activeFirmwareFile: ws.project.firmware.entryFile,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set((s) => ({ logs: [...s.logs, makeLog('warning', 'Firmware', msg)] }));
+    }
+  },
+
+  selectFirmwareFile: async (relativePath) => {
+    const ws = get().activeWorkspace;
+    if (!ws) return;
+    if (ws.project.projectId === 'sandbox-uno-blink' || !studioApi.isNativeRuntime()) {
+      set({ activeFirmwareFile: relativePath });
+      return;
+    }
+    try {
+      const content = await studioApi.readFirmwareFile(ws.rootPath, relativePath);
+      set((s) => ({
+        activeFirmwareFile: relativePath,
+        activeWorkspace: s.activeWorkspace
+          ? { ...s.activeWorkspace, firmwareEntryContent: content }
+          : null,
+        isDirty: false,
+      }));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set({ errorBanner: msg });
+    }
+  },
+
+  createFirmwareFile: async (fileName) => {
+    const ws = get().activeWorkspace;
+    if (!ws || ws.project.projectId === 'sandbox-uno-blink' || !studioApi.isNativeRuntime()) {
+      set({ errorBanner: 'Create a portable project on disk to add extra firmware files.' });
+      return;
+    }
+    const clean = fileName.trim().replace(/^\/+/, '');
+    if (!clean) return;
+    const relativePath =
+      clean.endsWith('.h') || clean.endsWith('.hpp')
+        ? `firmware/include/${clean}`
+        : `firmware/src/${clean}`;
+    try {
+      const headerGuard = clean.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+      const starter =
+        clean.endsWith('.h') || clean.endsWith('.hpp')
+          ? `#pragma once\n#ifndef ${headerGuard}\n#define ${headerGuard}\n\n// Declarations\n\n#endif\n`
+          : `#include <Arduino.h>\n\n`;
+      await studioApi.writeFirmwareFile(ws.rootPath, relativePath, starter);
+      await get().refreshFirmwareFiles();
+      await get().selectFirmwareFile(relativePath);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set({ errorBanner: msg });
+    }
+  },
+
+  compileActiveFirmware: async () => {
+    const ws = get().activeWorkspace;
+    if (!ws) return null;
+    if (ws.project.projectId === 'sandbox-uno-blink') {
+      const msg =
+        'Create a portable project via New Project to compile C++ firmware with arduino-cli on disk.';
+      set({ errorBanner: msg, compileSucceeded: false, buildOutput: msg });
+      return null;
+    }
+
+    if (get().isDirty) {
+      await get().saveActiveProject();
+    }
+
+    set({
+      isCompiling: true,
+      compileSucceeded: null,
+      compilerDiagnostics: [],
+      buildOutput: `Compiling ${ws.project.name} for ${ws.project.board.fqbn} via external arduino-cli...\n`,
+      bottomTab: 'build',
+      bottomPanelOpen: true,
+      statusMessage: `Compiling ${ws.project.board.fqbn}...`,
+    });
+
+    try {
+      const res = await studioApi.compileFirmware({
+        projectRoot: ws.rootPath,
+        fqbn: ws.project.board.fqbn,
+        entryFile: ws.project.firmware.entryFile,
+        buildFlags: ws.project.firmware.buildFlags,
+      });
+
+      const summary = res.success
+        ? `\n[BUILD SUCCEEDED in ${res.durationMs} ms] Flash: ${res.flashBytes ?? '?'} bytes | RAM: ${res.ramBytes ?? '?'} bytes\nHEX: ${res.hexPath ?? 'none'}`
+        : `\n[BUILD FAILED (exit ${res.exitCode}) in ${res.durationMs} ms]`;
+      const combined = [res.stdout, res.stderr, summary].filter(Boolean).join('\n');
+
+      set((s) => ({
+        isCompiling: false,
+        compileSucceeded: res.success,
+        buildOutput: combined,
+        compilerDiagnostics: res.diagnostics,
+        lastCompiledHexPath: res.success ? res.hexPath : null,
+        lastFlashBytes: res.flashBytes,
+        lastRamBytes: res.ramBytes,
+        statusMessage: res.success
+          ? `Compiled cleanly (${res.durationMs} ms)`
+          : `Compilation failed (${res.diagnostics.length} diagnostic${res.diagnostics.length === 1 ? '' : 's'})`,
+        logs: [
+          ...s.logs,
+          makeLog(
+            res.success ? 'info' : 'error',
+            'ArduinoCLI',
+            res.success
+              ? `Compiled ${ws.project.board.fqbn} -> ${res.hexPath ?? 'ok'}`
+              : `Compile failed with ${res.diagnostics.length} diagnostics.`
+          ),
+        ],
+      }));
+      return res.success ? res.hexPath : null;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set((s) => ({
+        isCompiling: false,
+        compileSucceeded: false,
+        buildOutput: `Compilation error:\n${msg}`,
+        statusMessage: 'Compilation error',
+        errorBanner: msg,
+        logs: [...s.logs, makeLog('error', 'ArduinoCLI', msg)],
+      }));
+      return null;
+    }
+  },
+
+  setSimMode: (simMode) => set({ simMode }),
+
+  startActiveSimulation: async () => {
+    const state = get();
+    const ws = state.activeWorkspace;
+    if (!ws) return;
+
+    const blockingErrors = state.validationIssues.filter((i) => i.severity === 'error');
+    if (blockingErrors.length > 0) {
+      set({
+        errorBanner: `Cannot start simulation: ${blockingErrors.length} electrical error(s) detected (${blockingErrors[0].code}). Fix in 2D/3D editor first.`,
+        bottomTab: 'diagnostics',
+        bottomPanelOpen: true,
+      });
+      return;
+    }
+
+    if (state.simMode === 'visual') {
+      set((s) => ({
+        simState: 'running',
+        statusMessage: 'VISUAL MODE — Demonstration only (not executing firmware)',
+        logs: [
+          ...s.logs,
+          makeLog(
+            'warning',
+            'Simulation',
+            'Started VISUAL MODE (demonstration only — no microcontroller firmware is executing).'
+          ),
+        ],
+      }));
+      return;
+    }
+
+    const hexPath = await get().compileActiveFirmware();
+    if (!hexPath) return;
+
+    set({
+      serialOutput: '',
+      simGpio: {},
+      simPeripherals: {},
+      simTimeUs: 0,
+      simCycles: 0,
+      simState: 'initialized',
+      bottomTab: 'serial',
+      bottomPanelOpen: true,
+      statusMessage: 'Starting isolated avr8js firmware simulation worker...',
+    });
+
+    try {
+      await studioApi.startSimulation({
+        sessionId: `sim-${Date.now().toString(36)}`,
+        boardId: ws.project.board.componentId,
+        mcu: ws.project.board.mcu,
+        clockHz: ws.project.board.clockHz,
+        firmwareHexPath: hexPath,
+        circuitJson: ws.circuit,
+        componentDefsJson: [...MVP_COMPONENT_CATALOG],
+        serialBaudRate: ws.project.simulation.serialBaudRate,
+      });
+      set((s) => ({
+        simState: 'running',
+        statusMessage: `Firmware Simulation Running (${ws.project.board.mcu} via avr8js)`,
+        logs: [
+          ...s.logs,
+          makeLog('info', 'Simulation', `Spawned isolated avr8js worker for ${hexPath}`),
+        ],
+      }));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set((s) => ({
+        simState: 'error',
+        errorBanner: msg,
+        statusMessage: 'Simulation start failed',
+        logs: [...s.logs, makeLog('error', 'Simulation', msg)],
+      }));
+    }
+  },
+
+  pauseSimulation: async () => {
+    if (get().simMode === 'visual') {
+      set({ simState: 'paused', statusMessage: 'Visual mode paused' });
+      return;
+    }
+    try {
+      await studioApi.simulationControl('pause');
+      set({ simState: 'paused', statusMessage: 'Simulation paused' });
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : String(err) });
+    }
+  },
+
+  resumeSimulation: async () => {
+    if (get().simMode === 'visual') {
+      set({ simState: 'running', statusMessage: 'Visual mode resumed' });
+      return;
+    }
+    try {
+      await studioApi.simulationControl('resume');
+      set({ simState: 'running', statusMessage: 'Simulation running' });
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : String(err) });
+    }
+  },
+
+  stopSimulation: async () => {
+    try {
+      await studioApi.stopSimulation();
+    } catch {
+      // Best-effort clean stop
+    }
+    set({
+      simState: 'stopped',
+      simGpio: {},
+      simPeripherals: {},
+      statusMessage: 'Simulation stopped',
+    });
+  },
+
+  resetSimulation: async () => {
+    if (get().simMode === 'visual') {
+      set({ simTimeUs: 0, simCycles: 0, statusMessage: 'Visual mode reset' });
+      return;
+    }
+    try {
+      await studioApi.simulationControl('reset');
+      set({ serialOutput: '', simTimeUs: 0, simCycles: 0, statusMessage: 'MCU reset' });
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : String(err) });
+    }
+  },
+
+  sendSerialInput: async (data) => {
+    if (!data) return;
+    try {
+      await studioApi.simulationSerialRx(data);
+    } catch (err) {
+      set({ errorBanner: err instanceof Error ? err.message : String(err) });
+    }
+  },
+
+  clearSerialOutput: () => set({ serialOutput: '' }),
+
+  injectPeripheralInput: async (instanceId, inputType, value) => {
+    if (inputType === 'button_press' || inputType === 'button_release') {
+      get().updateComponentProperty(instanceId, 'pressed', inputType === 'button_press');
+    } else if (inputType === 'potentiometer_set' && typeof value === 'number') {
+      get().updateComponentProperty(instanceId, 'position', value);
+    }
+    if (get().simState === 'running' || get().simState === 'paused') {
+      try {
+        await studioApi.simulationInjectInput(instanceId, inputType, value);
+      } catch {
+        // Non-fatal in visual mode
+      }
+    }
+  },
+
+  applySimStatus: (payload) =>
+    set((s) => ({
+      simState: payload.state,
+      simTimeUs: payload.simTimeUs ?? s.simTimeUs,
+      simCycles: payload.cycles ?? s.simCycles,
+    })),
+
+  applySimStateFrame: (payload) =>
+    set({
+      simTimeUs: payload.simTimeUs,
+      simGpio: payload.gpio,
+      simPeripherals: payload.peripherals,
+    }),
+
+  appendSerialTx: (payload) =>
+    set((s) => {
+      const next = s.serialOutput + payload.data;
+      return {
+        serialOutput: next.length > 65536 ? next.slice(-65536) : next,
+      };
+    }),
+
+  applySimDiagnostic: (payload) =>
+    set((s) => ({
+      logs: [
+        ...s.logs,
+        makeLog(payload.severity, payload.code ?? 'SimWorker', payload.message),
+      ],
+    })),
 }));

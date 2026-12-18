@@ -12,6 +12,8 @@ interface ComponentNode3DProps {
   selected: boolean;
   showPinMarkers: boolean;
   wiringFromPin: PinReference | null;
+  simPeripheralState?: Record<string, number | boolean | string>;
+  pin13High?: boolean;
   onSelect: () => void;
   onDragStart: () => void;
   onDragMove: (pos: [number, number, number]) => void;
@@ -24,6 +26,8 @@ export function ComponentNode3D({
   selected,
   showPinMarkers,
   wiringFromPin,
+  simPeripheralState,
+  pin13High,
   onSelect,
   onDragStart,
   onDragMove,
@@ -84,7 +88,11 @@ export function ComponentNode3D({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
     >
-      <HardwareModel3D instance={instance} />
+      <HardwareModel3D
+        instance={instance}
+        simPeripheralState={simPeripheralState}
+        pin13High={pin13High}
+      />
 
       {/* Selection Bounding Frame */}
       {selected && (

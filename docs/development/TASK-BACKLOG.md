@@ -34,20 +34,20 @@ Tracks concrete engineering work items organized by phase, owner role, and depen
 - [x] `P3-04` [Frontend] Build Right Sidebar Property/Pin/Electrical Inspector and Component Library Manager view.
 - [x] `P3-05` [QA] Comprehensive unit tests for all electrical validation rules and 2D/3D synchronization.
 
-## Phase 4: Firmware IDE & Real Compilation
-- [ ] `P4-01` [Frontend] Configure offline `monaco-editor` + `@monaco-editor/react` with Vite `?worker` bundling (zero CDN).
-- [ ] `P4-02` [Frontend] Build firmware file explorer, multi-tab code editor, starter templates, Build Output, and Serial Monitor panels.
-- [ ] `P4-03` [Desktop/Rust] Implement `ToolchainManager` + `ArduinoCliToolchain` (detection, Windows Job Object subprocess, timeout, JSON error parser).
-- [ ] `P4-04` [Frontend] Build Hardware / Toolchain Manager screen showing detected `arduino-cli` and installed cores.
-- [ ] `P4-05` [QA] Real `arduino-cli` integration test compiling valid and invalid Arduino Uno sketches.
+## Phase 4: Firmware IDE & Real Compilation *(Complete)*
+- [x] `P4-01` [Frontend] Configure offline `monaco-editor` + `@monaco-editor/react` with Vite `?worker` bundling (zero CDN).
+- [x] `P4-02` [Frontend] Build firmware file explorer, multi-tab code editor, starter templates, Build Output, and Serial Monitor panels.
+- [x] `P4-03` [Desktop/Rust] Implement `ToolchainManager` + `ArduinoCliToolchain` (detection, isolated subprocess, timeout, JSON/GCC error parser).
+- [x] `P4-04` [Frontend] Build Hardware / Toolchain Manager screen showing detected `arduino-cli` and installed cores.
+- [x] `P4-05` [QA] Real `arduino-cli` integration test compiling valid and invalid Arduino Uno sketches.
 
-## Phase 5: Firmware Simulation — **MVP Gate**
-- [ ] `P5-01` [Sim] Implement `packages/simulation-protocol` Zod validators and TypeScript/Rust message contracts.
-- [ ] `P5-02` [Desktop/Rust] Implement `SimulationSupervisor` managing isolated worker child processes via Windows Job Objects + NDJSON stdio.
-- [ ] `P5-03` [Sim] Build `simulation/workers/avr8-worker` executing real compiled ATmega328P `.hex` via `avr8js`.
-- [ ] `P5-04` [Sim] Implement peripheral models: Resistor + LED (Ohm's law + over-current), Tactile Push Button, 10k Potentiometer (ADC), and USART0 Serial.
-- [ ] `P5-05` [3D/Frontend] Wire 60 Hz transient visual bridge (LED illumination, button clicks, pot drag), GPIO Inspector, Simulation Debugger view, and explicit Visual vs. Firmware mode badge.
-- [ ] `P5-06` [QA] Execute full 19-step MVP end-to-end test suite verifying real GPIO-controlled LED + real serial output + save/reopen.
+## Phase 5: Firmware Simulation — **MVP Gate** *(Complete)*
+- [x] `P5-01` [Sim] Implement `packages/simulation-protocol` Zod validators and TypeScript/Rust message contracts.
+- [x] `P5-02` [Desktop/Rust] Implement `SimulationSupervisor` managing isolated worker child processes via NDJSON stdio + `Drop` cleanup.
+- [x] `P5-03` [Sim] Build `simulation/workers/src/` executing real compiled ATmega328P `.hex` via `avr8js`.
+- [x] `P5-04` [Sim] Implement peripheral models: Resistor + LED (Ohm's law + over-current), Tactile Push Button, 10k Potentiometer (ADC), and USART0 Serial.
+- [x] `P5-05` [3D/Frontend] Wire live 3D visual bridge (LED illumination, Uno Pin 13 `L` LED, button/potentiometer), GPIO Inspector, Simulation Debugger view, and explicit Visual vs. Firmware mode badge.
+- [x] `P5-06` [QA] Execute real zero-mock end-to-end MVP test (`tests/mvp-e2e.test.mjs`) verifying real GPIO-controlled LED + real serial output + lifecycle controls.
 
 ## Phase 6: Extended Hardware & Additional Engines
 - [ ] `P6-01` [Sim] Add Arduino Nano & Arduino Mega 2560 support (`avr8js`), plus PWM Servo & HC-SR04 Ultrasonic peripheral models.

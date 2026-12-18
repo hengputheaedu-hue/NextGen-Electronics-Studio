@@ -72,6 +72,12 @@ export function LayoutShell() {
     validationIssues,
     undoStack,
     redoStack,
+    isCompiling,
+    compileSucceeded,
+    buildOutput,
+    simMode,
+    simState,
+    serialOutput,
     updateStatus,
     availableUpdate,
     updateProgress,
@@ -80,12 +86,16 @@ export function LayoutShell() {
     openProjectAtPath,
     undoCircuit,
     redoCircuit,
+    startActiveSimulation,
+    pauseSimulation,
+    resumeSimulation,
+    stopSimulation,
+    resetSimulation,
     setTheme,
     setBottomTab,
     toggleBottomPanel,
     toggleRightSidebar,
     clearError,
-    appendLog,
     checkForUpdates,
     installAvailableUpdate,
     dismissUpdateBanner,
@@ -126,15 +136,6 @@ export function LayoutShell() {
       await openProjectAtPath(picked);
       navigate('/lab-3d');
     }
-  };
-
-  const notifyPhase5Pending = (action: string) => {
-    appendLog(
-      'info',
-      'Simulation',
-      `${action} requested — isolated avr8js firmware simulation activates in Phase 5 (MVP gate).`
-    );
-    setBottomTab('logs');
   };
 
   return (
@@ -192,40 +193,49 @@ export function LayoutShell() {
 
           <ToolbarButton
             icon={Play}
-            label="Run"
-            title="Compile & Run Firmware Simulation (Phase 5)"
-            onClick={() => notifyPhase5Pending('Run')}
-            disabled={!activeWorkspace}
+            label={simState === 'paused' ? 'Resume' : 'Run'}
+            title={
+              simState === 'paused'
+                ? 'Resume Firmware Simulation'
+                : 'Validate, Compile & Run Firmware Simulation'
+            }
+            onClick={() =>
+              void (simState === 'paused' ? resumeSimulation() : startActiveSimulation())
+            }
+            disabled={!activeWorkspace || isCompiling || simState === 'running'}
+            highlight={simState === 'running'}
           />
           <ToolbarButton
             icon={Pause}
-            title="Pause Simulation (Phase 5)"
-            onClick={() => notifyPhase5Pending('Pause')}
-            disabled={!activeWorkspace}
+            title="Pause Simulation"
+            onClick={() => void pauseSimulation()}
+            disabled={simState !== 'running'}
           />
           <ToolbarButton
             icon={Square}
-            title="Stop Simulation (Phase 5)"
-            onClick={() => notifyPhase5Pending('Stop')}
-            disabled={!activeWorkspace}
+            title="Stop Simulation"
+            onClick={() => void stopSimulation()}
+            disabled={simState !== 'running' && simState !== 'paused'}
           />
           <ToolbarButton
             icon={RotateCcw}
-            title="Reset Simulation (Phase 5)"
-            onClick={() => notifyPhase5Pending('Reset')}
-            disabled={!activeWorkspace}
+            title="Reset MCU"
+            onClick={() => void resetSimulation()}
+            disabled={simState !== 'running' && simState !== 'paused'}
           />
         </div>
 
         <div className="flex items-center gap-2">
           {activeWorkspace && (
             <span
-              className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-700 dark:text-cyan-300"
+              className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
+                simMode === 'firmware'
+                  ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300'
+                  : 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+              }`}
               title="Current Simulation Mode"
             >
-              {activeWorkspace.project.simulation.defaultMode === 'firmware'
-                ? 'MODE: FIRMWARE SIM'
-                : 'MODE: VISUAL ONLY'}
+              {simMode === 'firmware' ? 'MODE: FIRMWARE SIM' : 'MODE: VISUAL ONLY'}
             </span>
           )}
           {updateStatus === 'available' && availableUpdate ? (
@@ -496,14 +506,16 @@ export function LayoutShell() {
                   )
                 )}
                 {bottomTab === 'build' && (
-                  <div className="text-slate-500">
-                    Real external arduino-cli compilation integrates in Phase 4. No simulated/mocked build output will ever be displayed here.
-                  </div>
+                  <pre className="whitespace-pre-wrap text-slate-700 dark:text-slate-200">
+                    {buildOutput ||
+                      'Click Compile in Firmware IDE or Run in the toolbar to compile with external arduino-cli.'}
+                  </pre>
                 )}
                 {bottomTab === 'serial' && (
-                  <div className="text-slate-500">
-                    UART Serial Monitor ({activeWorkspace?.project.simulation.serialBaudRate ?? 9600} baud) — waiting for Phase 5 simulation session.
-                  </div>
+                  <pre className="whitespace-pre-wrap text-emerald-700 dark:text-emerald-300">
+                    {serialOutput ||
+                      `UART Serial Monitor (${activeWorkspace?.project.simulation.serialBaudRate ?? 9600} baud) — waiting for MCU TX output.`}
+                  </pre>
                 )}
                 {bottomTab === 'logs' && (
                   <div className="space-y-1">
@@ -550,8 +562,17 @@ export function LayoutShell() {
           <span className="font-medium text-cyan-700 dark:text-cyan-400">
             {activeWorkspace ? activeWorkspace.project.board.fqbn : 'No Board Selected'}
           </span>
-          <span>Build: Idle</span>
-          <span>Sim: Stopped</span>
+          <span>
+            Build:{' '}
+            {isCompiling
+              ? 'Compiling...'
+              : compileSucceeded === true
+                ? 'OK'
+                : compileSucceeded === false
+                  ? 'Failed'
+                  : 'Idle'}
+          </span>
+          <span>Sim: {simState}</span>
           <span className="hidden md:inline truncate max-w-md">{statusMessage}</span>
         </div>
         <div className="flex items-center gap-3 font-mono">

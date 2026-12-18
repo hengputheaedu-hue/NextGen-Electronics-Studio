@@ -17,13 +17,38 @@ import {
   HardwareManagerView,
 } from './features/catalog/SecondaryViews';
 import { useStudioStore } from './stores/useStudioStore';
+import { studioApi } from './services/studioApi';
 
 export function App() {
   const bootstrap = useStudioStore((s) => s.bootstrap);
+  const applySimStatus = useStudioStore((s) => s.applySimStatus);
+  const applySimStateFrame = useStudioStore((s) => s.applySimStateFrame);
+  const appendSerialTx = useStudioStore((s) => s.appendSerialTx);
+  const applySimDiagnostic = useStudioStore((s) => s.applySimDiagnostic);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void studioApi
+      .subscribeSimulationEvents({
+        onStatus: applySimStatus,
+        onStateFrame: applySimStateFrame,
+        onSerial: appendSerialTx,
+        onDiagnostic: applySimDiagnostic,
+      })
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [applySimStatus, applySimStateFrame, appendSerialTx, applySimDiagnostic]);
 
   return (
     <HashRouter>

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { CircuitComponentInstance } from '@nextgen/circuit-schema';
 import { computeResistorBands, getLedPalette } from './sceneMath';
 
-function ArduinoUno3D() {
+function ArduinoUno3D({ pin13High }: { pin13High: boolean }) {
   return (
     <group name="arduino-uno-r3">
       {/* Main PCB (68.6 x 1.6 x 53.4 mm) */}
@@ -82,14 +82,18 @@ function ArduinoUno3D() {
         <meshStandardMaterial color="#334155" roughness={0.5} />
       </mesh>
 
-      {/* On-Board Power LED (Green) & Pin 13 'L' LED (Amber) */}
+      {/* On-Board Power LED (Green) & Pin 13 'L' LED (Amber — live firmware driven) */}
       <mesh position={[24, 2.2, -9]}>
         <boxGeometry args={[2.0, 1.0, 1.4]} />
-        <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={0.6} />
+        <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={0.85} />
       </mesh>
       <mesh position={[-12, 2.2, -13]}>
         <boxGeometry args={[2.0, 1.0, 1.4]} />
-        <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.2} />
+        <meshStandardMaterial
+          color="#f59e0b"
+          emissive="#fbbf24"
+          emissiveIntensity={pin13High ? 2.4 : 0.12}
+        />
       </mesh>
     </group>
   );
@@ -175,8 +179,17 @@ function Breadboard830_3D() {
   );
 }
 
-function Led5mm3D({ color }: { color: string }) {
+function Led5mm3D({
+  color,
+  lit,
+  brightness,
+}: {
+  color: string;
+  lit: boolean;
+  brightness: number;
+}) {
   const palette = getLedPalette(color);
+  const glow = lit ? Math.max(0.6, brightness * 2.6) : 0.08;
   return (
     <group name="led-5mm">
       {/* Anode (+) Long Lead & Cathode (-) Short Lead */}
@@ -195,9 +208,9 @@ function Led5mm3D({ color }: { color: string }) {
         <meshStandardMaterial
           color={palette.hex}
           emissive={palette.emissive}
-          emissiveIntensity={0.25}
+          emissiveIntensity={glow * 0.65}
           transparent
-          opacity={0.88}
+          opacity={0.9}
           roughness={0.2}
         />
       </mesh>
@@ -208,9 +221,9 @@ function Led5mm3D({ color }: { color: string }) {
         <meshStandardMaterial
           color={palette.hex}
           emissive={palette.emissive}
-          emissiveIntensity={0.35}
+          emissiveIntensity={glow}
           transparent
-          opacity={0.82}
+          opacity={lit ? 0.96 : 0.72}
           roughness={0.15}
         />
       </mesh>
@@ -221,12 +234,22 @@ function Led5mm3D({ color }: { color: string }) {
         <meshStandardMaterial
           color={palette.hex}
           emissive={palette.emissive}
-          emissiveIntensity={0.35}
+          emissiveIntensity={glow * 1.15}
           transparent
-          opacity={0.82}
+          opacity={lit ? 0.98 : 0.72}
           roughness={0.15}
         />
       </mesh>
+
+      {lit && (
+        <pointLight
+          position={[0, 14.5, 0]}
+          color={palette.emissive}
+          intensity={Math.max(4, brightness * 18)}
+          distance={45}
+          decay={2}
+        />
+      )}
     </group>
   );
 }
@@ -366,14 +389,31 @@ function Potentiometer3D({ position }: { position: number }) {
   );
 }
 
-export function HardwareModel3D({ instance }: { instance: CircuitComponentInstance }) {
+export function HardwareModel3D({
+  instance,
+  simPeripheralState,
+  pin13High = false,
+}: {
+  instance: CircuitComponentInstance;
+  simPeripheralState?: Record<string, number | boolean | string>;
+  pin13High?: boolean;
+}) {
   switch (instance.componentId) {
     case 'mcu.arduino.uno_r3':
-      return <ArduinoUno3D />;
+      return <ArduinoUno3D pin13High={pin13High} />;
     case 'breadboard.full_830':
       return <Breadboard830_3D />;
-    case 'actuator.led.5mm':
-      return <Led5mm3D color={String(instance.properties.color ?? 'red')} />;
+    case 'actuator.led.5mm': {
+      const lit = Boolean(simPeripheralState?.lit ?? simPeripheralState?.on ?? false);
+      const brightness = Number(simPeripheralState?.brightness ?? (lit ? 1 : 0));
+      return (
+        <Led5mm3D
+          color={String(instance.properties.color ?? 'red')}
+          lit={lit}
+          brightness={brightness}
+        />
+      );
+    }
     case 'passive.resistor.through_hole':
       return (
         <AxialResistor3D
@@ -382,9 +422,17 @@ export function HardwareModel3D({ instance }: { instance: CircuitComponentInstan
         />
       );
     case 'passive.pushbutton.tactile':
-      return <PushButton3D pressed={Boolean(instance.properties.pressed)} />;
+      return (
+        <PushButton3D
+          pressed={Boolean(simPeripheralState?.pressed ?? instance.properties.pressed)}
+        />
+      );
     case 'passive.potentiometer.10k':
-      return <Potentiometer3D position={Number(instance.properties.position ?? 0.5)} />;
+      return (
+        <Potentiometer3D
+          position={Number(simPeripheralState?.position ?? instance.properties.position ?? 0.5)}
+        />
+      );
     default:
       return (
         <mesh position={[0, 4, 0]} castShadow>

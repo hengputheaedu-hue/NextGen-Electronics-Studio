@@ -1,8 +1,11 @@
-import { Box, FileCode2, GitFork, Save, Terminal } from 'lucide-react';
+import { useEffect } from 'react';
+import { Box, GitFork } from 'lucide-react';
 import { useStudioStore } from '../../stores/useStudioStore';
 import { Link } from 'react-router-dom';
 import { Lab3DWorkspace } from '../../scene3d/Lab3DWorkspace';
 import { Circuit2DEditor } from '../circuit/Circuit2DEditor';
+import { FirmwareIDEWorkspace } from '../firmware/FirmwareIDEWorkspace';
+import { SimulationDebuggerWorkspace } from '../simulation/SimulationDebuggerWorkspace';
 
 function NoProjectEmptyState({ title }: { title: string }) {
   const loadSandboxWorkspace = useStudioStore((s) => s.loadSandboxWorkspace);
@@ -85,68 +88,129 @@ export function Circuit2DView() {
 }
 
 export function FirmwareEditorView() {
-  const { activeWorkspace, isDirty, updateFirmwareEntryContent, saveActiveProject } =
-    useStudioStore();
+  const {
+    activeWorkspace,
+    theme,
+    isDirty,
+    firmwareFiles,
+    activeFirmwareFile,
+    isCompiling,
+    compileSucceeded,
+    buildOutput,
+    compilerDiagnostics,
+    serialOutput,
+    simState,
+    refreshFirmwareFiles,
+    selectFirmwareFile,
+    createFirmwareFile,
+    updateFirmwareEntryContent,
+    saveActiveProject,
+    compileActiveFirmware,
+    sendSerialInput,
+    clearSerialOutput,
+  } = useStudioStore();
+
+  useEffect(() => {
+    if (activeWorkspace) {
+      void refreshFirmwareFiles();
+    }
+  }, [activeWorkspace?.rootPath, refreshFirmwareFiles]);
+
   if (!activeWorkspace) return <NoProjectEmptyState title="Firmware IDE" />;
 
   return (
-    <div className="flex h-full flex-col space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-bold">
-            <FileCode2 className="h-5 w-5 text-cyan-500" />
-            Firmware Editor — <span className="font-mono text-sm">{activeWorkspace.project.firmware.entryFile}</span>
-          </h1>
-          <p className="text-xs text-slate-500">
-            Saves atomically to disk via Rust. Offline Monaco Editor + external <code className="font-mono">arduino-cli</code> compilation integrates in Phase 4.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void saveActiveProject()}
-          disabled={!isDirty}
-          className="inline-flex items-center gap-1.5 rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-40"
-        >
-          <Save className="h-3.5 w-3.5" />
-          Save Firmware
-        </button>
-      </div>
-
-      <textarea
-        value={activeWorkspace.firmwareEntryContent}
-        onChange={(e) => updateFirmwareEntryContent(e.target.value)}
-        spellCheck={false}
-        aria-label="Firmware Source Editor"
-        className="min-h-[340px] flex-1 rounded-lg border border-slate-300 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-100 outline-none focus:border-cyan-500 dark:border-slate-700"
+    <div className="h-full">
+      <FirmwareIDEWorkspace
+        projectName={activeWorkspace.project.name}
+        boardFqbn={activeWorkspace.project.board.fqbn}
+        theme={theme}
+        files={
+          firmwareFiles.length > 0
+            ? firmwareFiles
+            : [
+                {
+                  relativePath: activeWorkspace.project.firmware.entryFile,
+                  name: activeWorkspace.project.firmware.entryFile.split('/').pop() ?? 'main.cpp',
+                  sizeBytes: activeWorkspace.firmwareEntryContent.length,
+                },
+              ]
+        }
+        activeFilePath={activeFirmwareFile || activeWorkspace.project.firmware.entryFile}
+        code={activeWorkspace.firmwareEntryContent}
+        isDirty={isDirty}
+        isCompiling={isCompiling}
+        compileSucceeded={compileSucceeded}
+        buildOutput={buildOutput}
+        diagnostics={compilerDiagnostics}
+        serialOutput={serialOutput}
+        serialBaudRate={activeWorkspace.project.simulation.serialBaudRate}
+        isSimRunning={simState === 'running'}
+        onSelectFile={(p) => void selectFirmwareFile(p)}
+        onCreateFile={(name) => void createFirmwareFile(name)}
+        onChangeCode={updateFirmwareEntryContent}
+        onSave={() => void saveActiveProject()}
+        onCompile={() => void compileActiveFirmware()}
+        onSendSerial={(text) => void sendSerialInput(text)}
+        onClearSerial={clearSerialOutput}
       />
     </div>
   );
 }
 
 export function SimulationDebuggerView() {
-  const { activeWorkspace } = useStudioStore();
+  const {
+    activeWorkspace,
+    simMode,
+    simState,
+    simTimeUs,
+    simCycles,
+    simGpio,
+    simPeripherals,
+    serialOutput,
+    setSimMode,
+    startActiveSimulation,
+    pauseSimulation,
+    resumeSimulation,
+    stopSimulation,
+    resetSimulation,
+    sendSerialInput,
+    clearSerialOutput,
+    injectPeripheralInput,
+  } = useStudioStore();
+
   if (!activeWorkspace) return <NoProjectEmptyState title="Simulation Debugger" />;
 
   return (
-    <div className="space-y-4">
-      <h1 className="flex items-center gap-2 text-lg font-bold">
-        <Terminal className="h-5 w-5 text-cyan-500" />
-        Simulation Debugger
-      </h1>
-      <div className="rounded-lg border border-slate-300 bg-white p-5 text-xs space-y-2 dark:border-slate-800 dark:bg-slate-900">
-        <p>
-          <strong>Preferred Engine:</strong>{' '}
-          <span className="font-mono">{activeWorkspace.project.simulation.preferredEngine}</span>
-        </p>
-        <p>
-          <strong>Target MCU:</strong>{' '}
-          <span className="font-mono">{activeWorkspace.project.board.mcu}</span> @{' '}
-          {(activeWorkspace.project.board.clockHz / 1_000_000).toFixed(0)} MHz
-        </p>
-        <p className="text-slate-500">
-          Out-of-process <code className="font-mono">avr8js</code> ATmega328P firmware execution, live GPIO pin table, and UART Serial Monitor activate in Phase 5.
-        </p>
-      </div>
+    <div className="h-full">
+      <SimulationDebuggerWorkspace
+        projectName={activeWorkspace.project.name}
+        boardName={activeWorkspace.project.board.componentId}
+        mcu={activeWorkspace.project.board.mcu}
+        clockHz={activeWorkspace.project.board.clockHz}
+        engineId={activeWorkspace.project.simulation.preferredEngine}
+        mode={simMode}
+        sessionState={simState}
+        simTimeUs={simTimeUs}
+        cycles={simCycles}
+        gpio={simGpio}
+        peripherals={simPeripherals}
+        components={activeWorkspace.circuit.components.map((c) => ({
+          instanceId: c.instanceId,
+          componentId: c.componentId,
+          label: c.label,
+        }))}
+        serialOutput={serialOutput}
+        serialBaudRate={activeWorkspace.project.simulation.serialBaudRate}
+        onChangeMode={setSimMode}
+        onStart={() => void startActiveSimulation()}
+        onPause={() => void pauseSimulation()}
+        onResume={() => void resumeSimulation()}
+        onStop={() => void stopSimulation()}
+        onReset={() => void resetSimulation()}
+        onSendSerial={(text) => void sendSerialInput(text)}
+        onClearSerial={clearSerialOutput}
+        onInjectInput={(id, type, val) => void injectPeripheralInput(id, type, val)}
+      />
     </div>
   );
 }

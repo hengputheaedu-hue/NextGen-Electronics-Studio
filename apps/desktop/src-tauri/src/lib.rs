@@ -3,9 +3,12 @@ pub mod db;
 pub mod error;
 pub mod project;
 pub mod security;
+pub mod simulation;
+pub mod toolchain;
 
 use commands::AppState;
 use db::DatabaseManager;
+use simulation::SimulationSupervisor;
 use std::fs;
 use std::path::PathBuf;
 use tauri::Manager;
@@ -42,6 +45,7 @@ pub fn run() {
             app.manage(AppState {
                 db,
                 default_projects_dir,
+                sim: SimulationSupervisor::new(),
             });
             Ok(())
         })
@@ -56,6 +60,16 @@ pub fn run() {
             commands::delete_project,
             commands::get_settings,
             commands::set_setting,
+            commands::detect_toolchain,
+            commands::compile_firmware,
+            commands::list_firmware_files,
+            commands::read_firmware_file,
+            commands::write_firmware_file,
+            commands::start_simulation,
+            commands::simulation_control,
+            commands::simulation_serial_rx,
+            commands::simulation_inject_input,
+            commands::stop_simulation,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NEXTGEN Electronics Studio");

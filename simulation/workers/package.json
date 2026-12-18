@@ -1,0 +1,13 @@
+{
+  "name": "@nextgen/avr8-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.mjs",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "avr8js": "^0.21.1"
+  }
+}

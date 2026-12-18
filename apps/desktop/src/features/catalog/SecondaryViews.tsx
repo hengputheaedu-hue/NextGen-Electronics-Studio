@@ -75,26 +75,53 @@ export function ComponentLibraryView() {
 }
 
 export function HardwareManagerView() {
+  const { toolchainStatus, refreshToolchainStatus } = useStudioStore();
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="flex items-center gap-2 text-lg font-bold">
-        <Wrench className="h-5 w-5 text-cyan-500" />
-        Hardware & Toolchain Manager
-      </h1>
+      <div className="flex items-center justify-between">
+        <h1 className="flex items-center gap-2 text-lg font-bold">
+          <Wrench className="h-5 w-5 text-cyan-500" />
+          Hardware &amp; Toolchain Manager
+        </h1>
+        <button
+          type="button"
+          onClick={() => void refreshToolchainStatus()}
+          className="rounded border border-slate-300 px-3 py-1 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+        >
+          Re-Detect Toolchains
+        </button>
+      </div>
       <div className="rounded-lg border border-slate-300 bg-white p-5 text-xs space-y-3 dark:border-slate-800 dark:bg-slate-900">
         <p className="text-slate-600 dark:text-slate-300">
-          External firmware toolchains and simulation binaries are invoked out-of-process with strict path confinement and GPL isolation boundaries.
+          External firmware toolchains and simulation engines are invoked out-of-process with strict path confinement and GPL isolation boundaries.
         </p>
         <div className="space-y-2 font-mono">
-          <div className="flex justify-between rounded border border-slate-200 p-2.5 dark:border-slate-800">
-            <span>arduino-cli (External GPLv3 CLI — Phase 4)</span>
-            <span className="text-amber-600 dark:text-amber-400">Detection wired in Phase 4</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 p-3 dark:border-slate-800">
+            <div>
+              <div className="font-semibold">arduino-cli (External GPLv3 CLI)</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">
+                {toolchainStatus?.binaryPath ?? toolchainStatus?.message ?? 'Checking...'}
+              </div>
+            </div>
+            <div className="text-right">
+              <span
+                className={
+                  toolchainStatus?.found && toolchainStatus.avrCoreInstalled
+                    ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                    : 'text-amber-600 dark:text-amber-400 font-semibold'
+                }
+              >
+                {toolchainStatus?.found
+                  ? `${toolchainStatus.version ?? 'Detected'} • arduino:avr ${toolchainStatus.avrCoreInstalled ? 'READY' : 'MISSING'}`
+                  : 'Not Detected'}
+              </span>
+            </div>
           </div>
-          <div className="flex justify-between rounded border border-slate-200 p-2.5 dark:border-slate-800">
-            <span>avr8js Worker (MIT Isolated Node.js Process — Phase 5)</span>
-            <span className="text-cyan-600 dark:text-cyan-400">Planned MVP Engine</span>
+          <div className="flex justify-between rounded border border-slate-200 p-3 dark:border-slate-800">
+            <span>avr8js Worker (MIT Isolated Node.js Process — ATmega328P)</span>
+            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">ACTIVE MVP ENGINE</span>
           </div>
-          <div className="flex justify-between rounded border border-slate-200 p-2.5 dark:border-slate-800">
+          <div className="flex justify-between rounded border border-slate-200 p-3 dark:border-slate-800">
             <span>Renode (MIT) / Espressif QEMU (GPLv2 External) / ngspice (BSD)</span>
             <span className="text-slate-500">Phase 6 Adapters</span>
           </div>

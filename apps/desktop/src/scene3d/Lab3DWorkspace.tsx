@@ -71,6 +71,8 @@ export function Lab3DWorkspace() {
     selectedConnectionId,
     wiringFromPin,
     showPinMarkers,
+    simGpio,
+    simPeripherals,
     selectComponent,
     selectConnection,
     togglePinMarkers,
@@ -358,6 +360,8 @@ export function Lab3DWorkspace() {
                 selected={selectedInstanceId === instance.instanceId}
                 showPinMarkers={showPinMarkers}
                 wiringFromPin={wiringFromPin}
+                simPeripheralState={simPeripherals[instance.instanceId]?.state}
+                pin13High={simGpio.D13?.level === 1}
                 onSelect={() => selectComponent(instance.instanceId)}
                 onDragStart={() => {
                   dragSnapshotRef.current = structuredClone(circuit);
