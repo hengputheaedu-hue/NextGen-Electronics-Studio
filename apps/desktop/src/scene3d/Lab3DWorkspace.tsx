@@ -62,7 +62,7 @@ function CameraRig({
   );
 }
 
-export function Lab3DWorkspace() {
+export function Lab3DWorkspace({ compact = false }: { compact?: boolean } = {}) {
   const {
     activeWorkspace,
     theme,
@@ -71,6 +71,9 @@ export function Lab3DWorkspace() {
     selectedConnectionId,
     wiringFromPin,
     showPinMarkers,
+    simMode,
+    simState,
+    simTimeUs,
     simGpio,
     simPeripherals,
     selectComponent,
@@ -88,11 +91,16 @@ export function Lab3DWorkspace() {
   } = useStudioStore();
 
   const [isDraggingComponent, setIsDraggingComponent] = useState(false);
+  const [showPalette, setShowPalette] = useState(!compact);
   const [presetRequest, setPresetRequest] = useState<{
     preset: CameraPreset;
     nonce: number;
   }>({ preset: 'iso', nonce: 0 });
   const dragSnapshotRef = useRef<CircuitDocument | null>(null);
+
+  useEffect(() => {
+    setShowPalette(!compact);
+  }, [compact]);
 
   // Keyboard shortcuts specific to 3D manipulation
   useEffect(() => {
@@ -159,9 +167,10 @@ export function Lab3DWorkspace() {
   };
 
   return (
-    <div className="flex h-full min-h-[460px] gap-3">
-      {/* Left Component Placement Palette */}
-      <div className="flex w-56 shrink-0 flex-col rounded-lg border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+    <div className="flex h-full min-h-[380px] gap-2">
+      {/* Left Component Placement Palette (collapsible in split mode) */}
+      {showPalette && (
+        <div className="flex w-52 shrink-0 flex-col rounded-lg border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
         <div className="border-b border-slate-200 px-3 py-2 dark:border-slate-800">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
             Component Palette
@@ -201,12 +210,23 @@ export function Lab3DWorkspace() {
           ))}
         </div>
       </div>
+      )}
 
       {/* Main 3D Viewport Container */}
       <div className="flex min-w-0 flex-1 flex-col rounded-lg border border-slate-300 bg-slate-900 overflow-hidden dark:border-slate-800">
         {/* 3D Viewport HUD Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/95 px-3 py-1.5 text-[11px] text-slate-200">
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowPalette((v) => !v)}
+              className={`rounded px-2 py-0.5 ${
+                showPalette ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+              }`}
+              title="Toggle Component Palette"
+            >
+              Parts
+            </button>
             <Camera className="h-3.5 w-3.5 text-cyan-400" />
             {(['iso', 'top', 'front'] as const).map((preset) => (
               <button
@@ -387,6 +407,35 @@ export function Lab3DWorkspace() {
               onSelectConnection={selectConnection}
             />
           </Canvas>
+
+          {/* Live Simulation Telemetry Overlay inside 3D Viewport */}
+          <div className="pointer-events-none absolute top-2 right-2 flex items-center gap-2 rounded-md border border-slate-700/80 bg-slate-950/85 px-2.5 py-1 font-mono text-[10px] text-slate-200 backdrop-blur-sm">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                simState === 'running'
+                  ? 'bg-emerald-400 animate-pulse'
+                  : simState === 'paused'
+                    ? 'bg-amber-400'
+                    : 'bg-slate-500'
+              }`}
+            />
+            <span className="uppercase font-semibold">{simState}</span>
+            <span className="text-slate-400">
+              {simMode === 'firmware' ? 'AVR8' : 'VISUAL'}
+            </span>
+            {simTimeUs > 0 && (
+              <span className="text-cyan-300">{(simTimeUs / 1000).toFixed(0)} ms</span>
+            )}
+            {simGpio.D13 && (
+              <span
+                className={
+                  simGpio.D13.level === 1 ? 'text-amber-300 font-bold' : 'text-slate-400'
+                }
+              >
+                D13:{simGpio.D13.level === 1 ? 'HIGH' : 'LOW'}
+              </span>
+            )}
+          </div>
 
           {/* Subtle Bottom Controls Legend */}
           <div className="pointer-events-none absolute bottom-2 left-3 rounded bg-slate-950/75 px-2.5 py-1 font-mono text-[10px] text-slate-300 backdrop-blur-sm">
