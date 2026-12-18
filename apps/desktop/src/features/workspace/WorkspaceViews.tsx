@@ -2,6 +2,7 @@ import { Box, FileCode2, GitFork, Save, Terminal } from 'lucide-react';
 import { useStudioStore } from '../../stores/useStudioStore';
 import { Link } from 'react-router-dom';
 import { Lab3DWorkspace } from '../../scene3d/Lab3DWorkspace';
+import { Circuit2DEditor } from '../circuit/Circuit2DEditor';
 
 function NoProjectEmptyState({ title }: { title: string }) {
   const loadSandboxWorkspace = useStudioStore((s) => s.loadSandboxWorkspace);
@@ -62,53 +63,22 @@ export function Lab3DView() {
 }
 
 export function Circuit2DView() {
-  const { activeWorkspace, validationIssues } = useStudioStore();
+  const { activeWorkspace } = useStudioStore();
   if (!activeWorkspace) return <NoProjectEmptyState title="2D Circuit Designer" />;
 
   return (
-    <div className="space-y-4">
-      <h1 className="flex items-center gap-2 text-lg font-bold">
-        <GitFork className="h-5 w-5 text-cyan-500" />
-        2D Circuit Designer (Canonical Model)
-      </h1>
-      <p className="text-xs text-slate-500">
-        Synchronized with 3D Laboratory through <code className="font-mono">@nextgen/circuit-schema</code>. Interactive React Flow wiring activates in Phase 3.
-      </p>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Netlist & Connections ({activeWorkspace.circuit.connections.length})
-          </div>
-          {activeWorkspace.circuit.connections.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-500">No wires connected yet.</p>
-          ) : (
-            <ul className="mt-2 space-y-1 font-mono text-xs">
-              {activeWorkspace.circuit.connections.map((conn) => (
-                <li key={conn.connectionId}>
-                  {conn.from.instanceId}.{conn.from.pinId} → {conn.to.instanceId}.{conn.to.pinId}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Live Structural Validation ({validationIssues.length})
-          </div>
-          {validationIssues.length === 0 ? (
-            <p className="mt-2 text-xs text-emerald-600 dark:text-emerald-400">
-              Circuit structure valid.
-            </p>
-          ) : (
-            <ul className="mt-2 space-y-1 text-xs text-amber-600 dark:text-amber-300">
-              {validationIssues.map((v, i) => (
-                <li key={`${v.code}-${i}`}>{v.message}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+    <div className="flex h-full flex-col space-y-2">
+      <div className="flex items-center justify-between">
+        <h1 className="flex items-center gap-2 text-base font-bold">
+          <GitFork className="h-4 w-4 text-cyan-500" />
+          2D Circuit Designer — {activeWorkspace.project.name}
+        </h1>
+        <span className="font-mono text-[11px] text-slate-500">
+          Synchronized live with 3D Laboratory
+        </span>
+      </div>
+      <div className="min-h-0 flex-1">
+        <Circuit2DEditor />
       </div>
     </div>
   );

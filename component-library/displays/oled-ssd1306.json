@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "displays.oled.ssd1306",
+  "name": "OLED Display 128x64 (SSD1306 I2C)",
+  "category": "displays",
+  "description": "0.96-inch monochrome 128x64 I2C OLED display module.",
+  "manufacturer": "Solomon Systech",
+  "modelNumber": "SSD1306",
+  "capabilityStatus": "VISUAL_ONLY",
+  "capabilityNotes": "I2C framebuffer emulation activates in Phase 6.",
+  "supportedEngines": [],
+  "electrical": {
+    "operatingVoltage": 3.3,
+    "minVoltage": 3.0,
+    "maxVoltage": 5.0,
+    "maxCurrentMa": 20
+  },
+  "defaultProperties": {
+    "i2cAddress": "0x3C"
+  },
+  "pins": [
+    {
+      "pinId": "GND",
+      "label": "GND",
+      "types": ["ground"],
+      "nominalVoltage": 0,
+      "maxVoltage": 0.3,
+      "position3d": [-3.81, 1, 0],
+      "position2d": { "x": 0, "y": 10, "side": "left" }
+    },
+    {
+      "pinId": "VCC",
+      "label": "VCC",
+      "types": ["power_in"],
+      "nominalVoltage": 3.3,
+      "maxVoltage": 5.0,
+      "position3d": [-1.27, 1, 0],
+      "position2d": { "x": 0, "y": 24, "side": "left" }
+    },
+    {
+      "pinId": "SCL",
+      "label": "SCL",
+      "types": ["i2c_scl"],
+      "nominalVoltage": 3.3,
+      "maxVoltage": 5.0,
+      "position3d": [1.27, 1, 0],
+      "position2d": { "x": 0, "y": 38, "side": "left" }
+    },
+    {
+      "pinId": "SDA",
+      "label": "SDA",
+      "types": ["i2c_sda"],
+      "nominalVoltage": 3.3,
+      "maxVoltage": 5.0,
+      "position3d": [3.81, 1, 0],
+      "position2d": { "x": 0, "y": 52, "side": "left" }
+    }
+  ],
+  "model3d": {
+    "path": "assets/models/oled-ssd1306.glb",
+    "scale": [1, 1, 1],
+    "dimensionsMm": [27, 27, 4],
+    "isPlaceholder": true
+  },
+  "icon": "monitor",
+  "documentation": "Connect SDA/SCL to Arduino Uno A4/A5."
+}

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  validateCircuitStructure,
+  validateCircuit,
   type CircuitComponentInstance,
   type CircuitDocument,
   type PinReference,
@@ -50,6 +50,7 @@ export interface StudioStoreState {
   rightSidebarOpen: boolean;
   logs: StudioLogEntry[];
   validationIssues: ValidationIssue[];
+  netCount: number;
 
   // 3D / 2D Interactive Selection, Wiring & Undo/Redo
   selectedInstanceId: string | null;
@@ -83,6 +84,7 @@ export interface StudioStoreState {
   togglePinMarkers: () => void;
   addComponentToCircuit: (componentId: string, position3d?: Vec3) => CircuitComponentInstance | null;
   moveComponent3d: (instanceId: string, position3d: Vec3, recordUndo?: boolean) => void;
+  moveComponent2d: (instanceId: string, position2d: { x: number; y: number }) => void;
   commitCircuitSnapshotForUndo: (snapshotBeforeDrag: CircuitDocument) => void;
   rotateComponentY: (instanceId: string, deltaDeg?: number) => void;
   updateComponentProperty: (
@@ -94,6 +96,7 @@ export interface StudioStoreState {
   toggleComponentLock: (instanceId: string) => void;
   removeComponent: (instanceId: string) => void;
   handlePinClick: (pinRef: PinReference) => void;
+  connectPinsDirect: (from: PinReference, to: PinReference) => void;
   cancelWiring: () => void;
   removeConnection: (connectionId: string) => void;
   undoCircuit: () => void;
@@ -169,11 +172,12 @@ function inferSignalType(types: PinType[]): SignalType {
   return 'passive';
 }
 
-function validateWithRegistry(circuit: CircuitDocument): ValidationIssue[] {
-  return validateCircuitStructure(
-    circuit,
-    new Map(MVP_COMPONENT_MAP.entries())
-  );
+function validateWithRegistry(circuit: CircuitDocument): {
+  issues: ValidationIssue[];
+  netCount: number;
+} {
+  const { issues, netlist } = validateCircuit(circuit, MVP_COMPONENT_MAP);
+  return { issues, netCount: netlist.nets.length };
 }
 
 function applyCircuitMutation(
@@ -189,6 +193,7 @@ function applyCircuitMutation(
   const undoStack = recordUndo
     ? [...state.undoStack.slice(-(MAX_UNDO_HISTORY - 1)), cloneCircuit(prevCircuit)]
     : state.undoStack;
+  const validation = validateWithRegistry(nextCircuit);
 
   return {
     activeWorkspace: {
@@ -198,7 +203,8 @@ function applyCircuitMutation(
     isDirty: true,
     undoStack,
     redoStack: recordUndo ? [] : state.redoStack,
-    validationIssues: validateWithRegistry(nextCircuit),
+    validationIssues: validation.issues,
+    netCount: validation.netCount,
     ...(options?.statusMessage ? { statusMessage: options.statusMessage } : {}),
   };
 }
@@ -222,10 +228,11 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     makeLog(
       'info',
       'StudioCore',
-      'NEXTGEN Electronics Studio initialized (Phase 2 — Interactive 3D Electronics Laboratory).'
+      'NEXTGEN Electronics Studio initialized (Phase 3 — Hybrid 2D/3D Circuit Engine & Electrical Validator).'
     ),
   ],
   validationIssues: [],
+  netCount: 0,
 
   selectedInstanceId: null,
   selectedConnectionId: null,
@@ -302,13 +309,14 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     try {
       const workspace = await studioApi.createProject(request);
       const projects = await studioApi.listProjects();
-      const validationIssues = validateWithRegistry(workspace.circuit);
+      const validation = validateWithRegistry(workspace.circuit);
       set((state) => ({
         activeWorkspace: workspace,
         projects,
         isDirty: false,
         isBusy: false,
-        validationIssues,
+        validationIssues: validation.issues,
+        netCount: validation.netCount,
         selectedInstanceId: workspace.circuit.components[0]?.instanceId ?? null,
         selectedConnectionId: null,
         wiringFromPin: null,
@@ -341,13 +349,14 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     try {
       const workspace = await studioApi.openProject(rootPath);
       const projects = await studioApi.listProjects();
-      const validationIssues = validateWithRegistry(workspace.circuit);
+      const validation = validateWithRegistry(workspace.circuit);
       set((state) => ({
         activeWorkspace: workspace,
         projects,
         isDirty: false,
         isBusy: false,
-        validationIssues,
+        validationIssues: validation.issues,
+        netCount: validation.netCount,
         selectedInstanceId: workspace.circuit.components[0]?.instanceId ?? null,
         selectedConnectionId: null,
         wiringFromPin: null,
@@ -492,6 +501,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       firmwareEntryContent: `#include <Arduino.h>\n\nvoid setup() {\n    pinMode(13, OUTPUT);\n    Serial.begin(9600);\n}\n\nvoid loop() {\n    digitalWrite(13, HIGH);\n    Serial.println("LED ON");\n    delay(1000);\n    digitalWrite(13, LOW);\n    Serial.println("LED OFF");\n    delay(1000);\n}\n`,
     };
 
+    const validation = validateWithRegistry(circuit);
     set((state) => ({
       activeWorkspace: workspace,
       isDirty: false,
@@ -500,7 +510,8 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       wiringFromPin: null,
       undoStack: [],
       redoStack: [],
-      validationIssues: validateWithRegistry(circuit),
+      validationIssues: validation.issues,
+      netCount: validation.netCount,
       statusMessage: 'Loaded 3D Arduino Uno LED Blink Sandbox',
       logs: [
         ...state.logs,
@@ -736,6 +747,18 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     );
   },
 
+  moveComponent2d: (instanceId, position2d) => {
+    set((s) =>
+      applyCircuitMutation(s, (draft) => {
+        const target = draft.components.find((c) => c.instanceId === instanceId);
+        if (target && !target.locked) {
+          target.position2d = { x: position2d.x, y: position2d.y };
+        }
+        return draft;
+      })
+    );
+  },
+
   commitCircuitSnapshotForUndo: (snapshotBeforeDrag) => {
     set((s) => ({
       undoStack: [...s.undoStack.slice(-(MAX_UNDO_HISTORY - 1)), cloneCircuit(snapshotBeforeDrag)],
@@ -834,6 +857,14 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       return;
     }
 
+    get().connectPinsDirect(from, pinRef);
+  },
+
+  connectPinsDirect: (from, to) => {
+    const state = get();
+    if (!state.activeWorkspace) return;
+    if (from.instanceId === to.instanceId && from.pinId === to.pinId) return;
+
     const fromInst = state.activeWorkspace.circuit.components.find(
       (c) => c.instanceId === from.instanceId
     );
@@ -850,7 +881,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
           draft.connections.push({
             connectionId,
             from,
-            to: pinRef,
+            to,
             color: getDefaultWireColor(pinTypes),
             waypoints3d: [],
             signalType: inferSignalType(pinTypes),
@@ -858,7 +889,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
           return draft;
         },
         {
-          statusMessage: `Connected ${from.instanceId}.${from.pinId} → ${pinRef.instanceId}.${pinRef.pinId}`,
+          statusMessage: `Connected ${from.instanceId}.${from.pinId} → ${to.instanceId}.${to.pinId}`,
         }
       ),
       wiringFromPin: null,
@@ -866,7 +897,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       selectedInstanceId: null,
       logs: [
         ...s.logs,
-        makeLog('info', 'Circuit', `Created wire ${from.instanceId}.${from.pinId} -> ${pinRef.instanceId}.${pinRef.pinId}`),
+        makeLog('info', 'Circuit', `Created wire ${from.instanceId}.${from.pinId} -> ${to.instanceId}.${to.pinId}`),
       ],
     }));
   },
@@ -894,6 +925,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       const previous = s.undoStack[s.undoStack.length - 1];
       const nextUndo = s.undoStack.slice(0, -1);
       const nextRedo = [...s.redoStack, cloneCircuit(s.activeWorkspace.circuit)];
+      const validation = validateWithRegistry(previous);
       return {
         activeWorkspace: {
           ...s.activeWorkspace,
@@ -902,7 +934,8 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
         undoStack: nextUndo,
         redoStack: nextRedo,
         isDirty: true,
-        validationIssues: validateWithRegistry(previous),
+        validationIssues: validation.issues,
+        netCount: validation.netCount,
         statusMessage: 'Undo circuit action',
       };
     });
@@ -914,6 +947,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       const next = s.redoStack[s.redoStack.length - 1];
       const nextRedo = s.redoStack.slice(0, -1);
       const nextUndo = [...s.undoStack, cloneCircuit(s.activeWorkspace.circuit)];
+      const validation = validateWithRegistry(next);
       return {
         activeWorkspace: {
           ...s.activeWorkspace,
@@ -922,7 +956,8 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
         undoStack: nextUndo,
         redoStack: nextRedo,
         isDirty: true,
-        validationIssues: validateWithRegistry(next),
+        validationIssues: validation.issues,
+        netCount: validation.netCount,
         statusMessage: 'Redo circuit action',
       };
     });

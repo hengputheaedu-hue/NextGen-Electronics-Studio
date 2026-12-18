@@ -98,8 +98,16 @@ export function createInitialCircuitDocument(boardComponentId: string): CircuitD
   };
 }
 
+export {
+  buildNetlist,
+  validateCircuit,
+  type ElectricalNet,
+  type NetNode,
+  type NetlistResult,
+} from './validator.js';
+
 /**
- * Baseline structural circuit validator (extended with full netlist/voltage checks in Phase 3).
+ * Baseline structural circuit validator (preserved for lightweight call sites).
  */
 export function validateCircuitStructure(
   circuit: CircuitDocument,

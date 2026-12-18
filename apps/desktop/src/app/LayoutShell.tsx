@@ -479,7 +479,16 @@ export function LayoutShell() {
                   ) : (
                     <ul className="space-y-1">
                       {validationIssues.map((issue, i) => (
-                        <li key={`${issue.code}-${i}`} className="text-amber-600 dark:text-amber-300">
+                        <li
+                          key={`${issue.code}-${i}`}
+                          className={
+                            issue.severity === 'error'
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : issue.severity === 'warning'
+                                ? 'text-amber-600 dark:text-amber-300'
+                                : 'text-cyan-700 dark:text-cyan-300'
+                          }
+                        >
                           [{issue.severity.toUpperCase()}] {issue.code}: {issue.message}
                         </li>
                       ))}

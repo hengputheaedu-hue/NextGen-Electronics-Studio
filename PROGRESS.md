@@ -1,7 +1,7 @@
 # Project Progress — NEXTGEN Electronics Studio
 
 **Last Updated:** 2026-12-18  
-**Current Phase:** Phase 2 Complete — Ready for Phase 3 (Component Registry & 2D/3D Synchronized Circuit Engine)
+**Current Phase:** Phase 3 Complete — Ready for Phase 4 (Offline Monaco Firmware IDE & External `arduino-cli` Compilation)
 
 ---
 
@@ -11,9 +11,9 @@
 | --- | --- | --- | --- |
 | **Phase 0** | Research, Architecture, Docs & Prep | **Complete** | All 17+ docs, 6 ADRs, canonical TypeScript contract stubs, repo layout, and Git repo initialized. |
 | **Phase 1** | Desktop Foundation (Tauri 2 + SQLite) | **Complete** | Tauri 2 Windows binary + signed NSIS installer (`4.11 MiB`) + Ed25519 one-click auto-updater (`tauri-plugin-updater` + `tauri-plugin-process`, passive Windows upgrades), `rusqlite` WAL + migrations + `path_guard` + portable project CRUD + React 19 IDE shell. All Rust & Vitest suites pass. |
-| **Phase 2** | 3D Electronics Laboratory | **Complete** | Three.js + `@react-three/fiber` v9 + `@react-three/drei` v10 workbench with `2.54 mm` metric snapping grid, OrbitControls + Iso/Top/Front presets, realistic PBR hardware models (Arduino Uno R3, instanced 830-pt Breadboard, 5mm LED, live EIA 4-band Resistor, Push Button, Potentiometer), drag-and-drop placement, XZ drag move, `R` 90° rotate, pin-to-pin Catmull-Rom 3D jumper wires, live Component Inspector, and Undo/Redo synced to canonical `circuit.json`. 13/13 Vitest tests + `tsc` + Vite build pass. |
-| **Phase 3** | Component Registry & 2D/3D Circuit Engine | **Next** | Ready to begin: `@xyflow/react` 2D Circuit Editor synchronized live with 3D Lab + full netlist/breadboard bus resolver & electrical validation rules. |
-| **Phase 4** | Firmware IDE & Arduino CLI | Pending | Depends on Phase 1; requires `arduino-cli` + `arduino:avr` core for real compilation. |
+| **Phase 2** | 3D Electronics Laboratory | **Complete** | Three.js + `@react-three/fiber` v9 + `@react-three/drei` v10 workbench with `2.54 mm` metric snapping grid, OrbitControls + Iso/Top/Front presets, realistic PBR hardware models (Arduino Uno R3, instanced 830-pt Breadboard, 5mm LED, live EIA 4-band Resistor, Push Button, Potentiometer), drag-and-drop placement, XZ drag move, `R` 90° rotate, pin-to-pin Catmull-Rom 3D jumper wires, live Component Inspector, and Undo/Redo synced to canonical `circuit.json`. |
+| **Phase 3** | Component Registry & 2D/3D Circuit Engine | **Complete** | `@xyflow/react` 2D Circuit Editor synchronized bidirectionally with 3D Lab over the single canonical store, Union-Find electrical netlist resolver (with breadboard rail & switch contact merging), full electrical validation rules (`POWER_GROUND_SHORT`, `POWER_RAIL_CONFLICT`, `OVER_VOLTAGE_PIN`, `LED_MISSING_RESISTOR`, `LED_REVERSE_POLARITY`, `FLOATING_MCU_GND`), and `component-library/` JSON catalog validation. 20/20 Vitest tests + `tsc` + Vite build pass. |
+| **Phase 4** | Firmware IDE & Arduino CLI | **Next** | Ready to begin: offline-bundled Monaco Editor + external `arduino-cli` compilation subprocess (`arduino:avr:uno`). |
 | **Phase 5** | Firmware Simulation (`avr8js` Worker — MVP) | Pending | Depends on Phase 3–4. Full 19-step MVP gate. |
 | **Phase 6** | Extended Hardware (ESP32, Renode, ngspice) | Pending | Depends on Phase 5. |
 | **Phase 7** | Optional AI Assistant & Local MCP Server | Pending | Depends on Phase 3 & 5. |
@@ -38,5 +38,5 @@
 
 ## Active Blockers & Immediate Next Action
 
-1. **Next Phase (Unblocked):** Begin **Phase 3: Component Registry & Hybrid 2D/3D Circuit Engine** (`@xyflow/react` 2D circuit view synchronized live with 3D Laboratory, breadboard bus netlist builder, and full electrical validation rules for shorts, voltage mismatches, missing LED resistors, and floating grounds).
-2. **Upcoming Blocker (Phase 4):** Install **`arduino-cli`** and `arduino:avr` core prior to Phase 4 real Arduino Uno compilation.
+1. **Next Phase:** **Phase 4: Offline Monaco Firmware IDE & External `arduino-cli` Compilation** (needs permission to install `arduino-cli` + `arduino:avr` core for real compilation tests).
+2. **Next Release Build:** Ready whenever desired to bump to `v0.3.0` and publish signed NSIS installer + `latest.json` to GitHub Releases for one-click updates.

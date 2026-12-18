@@ -27,12 +27,12 @@ Tracks concrete engineering work items organized by phase, owner role, and depen
 - [x] `P2-03` [3D] Implement drag-and-drop placement, selection, XZ drag movement, 90° Y rotation, deletion, and undo/redo history.
 - [x] `P2-04` [3D] Implement pin anchor markers, hover tooltips, and live 3D jumper wire rendering.
 
-## Phase 3: Component Registry & Hybrid Circuit Engine
-- [ ] `P3-01` [Circuit] Populate `component-library/` JSON catalog for MVP components + initial Phase 6 `VISUAL_ONLY` catalog entries.
-- [ ] `P3-02` [Circuit] Implement `buildNetlist()` (with breadboard bus merging) and `validateCircuit()` in `packages/circuit-schema`.
-- [ ] `P3-03` [Frontend/Circuit] Build `@xyflow/react` 2D Circuit Editor synchronized live with 3D Laboratory via canonical Zustand store.
-- [ ] `P3-04` [Frontend] Build Right Sidebar Property/Pin/Electrical Inspector and Component Library Manager view.
-- [ ] `P3-05` [QA] Comprehensive unit tests for all electrical validation rules and 2D/3D synchronization.
+## Phase 3: Component Registry & Hybrid Circuit Engine *(Complete)*
+- [x] `P3-01` [Circuit] Populate `component-library/` JSON catalog for MVP components + initial Phase 6 `VISUAL_ONLY` catalog entries.
+- [x] `P3-02` [Circuit] Implement `buildNetlist()` (with breadboard bus merging) and `validateCircuit()` in `packages/circuit-schema`.
+- [x] `P3-03` [Frontend/Circuit] Build `@xyflow/react` 2D Circuit Editor synchronized live with 3D Laboratory via canonical Zustand store.
+- [x] `P3-04` [Frontend] Build Right Sidebar Property/Pin/Electrical Inspector and Component Library Manager view.
+- [x] `P3-05` [QA] Comprehensive unit tests for all electrical validation rules and 2D/3D synchronization.
 
 ## Phase 4: Firmware IDE & Real Compilation
 - [ ] `P4-01` [Frontend] Configure offline `monaco-editor` + `@monaco-editor/react` with Vite `?worker` bundling (zero CDN).

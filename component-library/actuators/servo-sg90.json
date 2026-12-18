@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "actuators.servo.sg90",
+  "name": "Micro Servo Motor (SG90)",
+  "category": "actuators",
+  "description": "9g 180-degree hobby servo controlled by 50 Hz PWM signal (1.0–2.0 ms pulse width).",
+  "manufacturer": "TowerPro",
+  "modelNumber": "SG90",
+  "capabilityStatus": "VISUAL_ONLY",
+  "capabilityNotes": "PWM pulse-width behavioral model activates in Phase 6.",
+  "supportedEngines": [],
+  "electrical": {
+    "operatingVoltage": 5.0,
+    "minVoltage": 4.8,
+    "maxVoltage": 6.0,
+    "maxCurrentMa": 250
+  },
+  "defaultProperties": {
+    "angleDeg": 90
+  },
+  "pins": [
+    {
+      "pinId": "GND",
+      "label": "GND (Brown)",
+      "types": ["ground"],
+      "nominalVoltage": 0,
+      "maxVoltage": 0.3,
+      "position3d": [-2.54, 1, 0],
+      "position2d": { "x": 0, "y": 10, "side": "left" }
+    },
+    {
+      "pinId": "VCC",
+      "label": "5V (Red)",
+      "types": ["power_in"],
+      "nominalVoltage": 5.0,
+      "maxVoltage": 6.0,
+      "position3d": [0, 1, 0],
+      "position2d": { "x": 0, "y": 25, "side": "left" }
+    },
+    {
+      "pinId": "SIG",
+      "label": "PWM (Orange)",
+      "types": ["pwm", "digital"],
+      "nominalVoltage": 5.0,
+      "maxVoltage": 5.5,
+      "position3d": [2.54, 1, 0],
+      "position2d": { "x": 0, "y": 40, "side": "left" }
+    }
+  ],
+  "model3d": {
+    "path": "assets/models/servo-sg90.glb",
+    "scale": [1, 1, 1],
+    "dimensionsMm": [22.5, 22.7, 11.8],
+    "isPlaceholder": true
+  },
+  "icon": "cog",
+  "documentation": "Requires 5V supply and PWM signal pin (e.g. Arduino D9 or D10)."
+}

@@ -48,4 +48,18 @@ describe('useStudioStore canonical 3D/2D circuit mutations', () => {
     useStudioStore.getState().redoCircuit();
     expect(useStudioStore.getState().activeWorkspace!.circuit.components.length).toBe(4);
   });
+
+  it('triggers live electrical POWER_GROUND_SHORT validation when 5V is wired to GND in 2D/3D', () => {
+    expect(useStudioStore.getState().validationIssues).toHaveLength(0);
+    useStudioStore
+      .getState()
+      .connectPinsDirect(
+        { instanceId: 'mcu-1', pinId: '5V' },
+        { instanceId: 'mcu-1', pinId: 'GND_1' }
+      );
+    const issues = useStudioStore.getState().validationIssues;
+    expect(issues.some((i) => i.code === 'POWER_GROUND_SHORT' && i.severity === 'error')).toBe(
+      true
+    );
+  });
 });

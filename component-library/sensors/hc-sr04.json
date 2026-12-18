@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "sensors.ultrasonic.hc_sr04",
+  "name": "Ultrasonic Distance Sensor (HC-SR04)",
+  "category": "sensors",
+  "description": "5V ultrasonic ranging sensor (2 cm – 400 cm) using TRIG pulse and ECHO pulse-duration measurement.",
+  "manufacturer": "Generic",
+  "modelNumber": "HC-SR04",
+  "capabilityStatus": "VISUAL_ONLY",
+  "capabilityNotes": "Interactive distance-to-echo pulse simulation activates in Phase 6.",
+  "supportedEngines": [],
+  "electrical": {
+    "operatingVoltage": 5.0,
+    "minVoltage": 4.5,
+    "maxVoltage": 5.5,
+    "maxCurrentMa": 15
+  },
+  "defaultProperties": {
+    "distanceCm": 42
+  },
+  "pins": [
+    {
+      "pinId": "VCC",
+      "label": "VCC",
+      "types": ["power_in"],
+      "nominalVoltage": 5.0,
+      "maxVoltage": 5.5,
+      "position3d": [-3.81, 1, 0],
+      "position2d": { "x": 0, "y": 10, "side": "left" }
+    },
+    {
+      "pinId": "TRIG",
+      "label": "TRIG",
+      "types": ["digital"],
+      "nominalVoltage": 5.0,
+      "maxVoltage": 5.5,
+      "position3d": [-1.27, 1, 0],
+      "position2d": { "x": 0, "y": 24, "side": "left" }
+    },
+    {
+      "pinId": "ECHO",
+      "label": "ECHO",
+      "types": ["digital"],
+      "nominalVoltage": 5.0,
+      "maxVoltage": 5.5,
+      "position3d": [1.27, 1, 0],
+      "position2d": { "x": 0, "y": 38, "side": "left" }
+    },
+    {
+      "pinId": "GND",
+      "label": "GND",
+      "types": ["ground"],
+      "nominalVoltage": 0,
+      "maxVoltage": 0.3,
+      "position3d": [3.81, 1, 0],
+      "position2d": { "x": 0, "y": 52, "side": "left" }
+    }
+  ],
+  "model3d": {
+    "path": "assets/models/hc-sr04.glb",
+    "scale": [1, 1, 1],
+    "dimensionsMm": [45, 20, 15],
+    "isPlaceholder": true
+  },
+  "icon": "radar",
+  "documentation": "Send a 10 us HIGH pulse on TRIG; measure HIGH pulse width on ECHO."
+}
