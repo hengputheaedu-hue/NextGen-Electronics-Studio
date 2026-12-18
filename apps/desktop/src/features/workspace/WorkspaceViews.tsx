@@ -1,15 +1,24 @@
 import { Box, FileCode2, GitFork, Save, Terminal } from 'lucide-react';
 import { useStudioStore } from '../../stores/useStudioStore';
 import { Link } from 'react-router-dom';
+import { Lab3DWorkspace } from '../../scene3d/Lab3DWorkspace';
 
 function NoProjectEmptyState({ title }: { title: string }) {
+  const loadSandboxWorkspace = useStudioStore((s) => s.loadSandboxWorkspace);
   return (
     <div className="mx-auto max-w-xl rounded-lg border border-dashed border-slate-300 bg-white/70 p-8 text-center dark:border-slate-700 dark:bg-slate-900/50">
       <h2 className="text-base font-semibold">{title}</h2>
       <p className="mt-2 text-xs text-slate-500">
-        Open an existing portable project or create a new Arduino Uno project first.
+        Open an existing portable project, create a new Arduino Uno project, or explore the pre-wired Arduino Uno + Breadboard + LED + Resistor 3D sandbox.
       </p>
-      <div className="mt-4 flex justify-center gap-2">
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          onClick={loadSandboxWorkspace}
+          className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+        >
+          Open 3D Blink Sandbox
+        </button>
         <Link
           to="/new-project"
           className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500"
@@ -32,45 +41,21 @@ export function Lab3DView() {
   if (!activeWorkspace) return <NoProjectEmptyState title="3D Electronics Laboratory" />;
 
   return (
-    <div className="space-y-4">
+    <div className="flex h-full flex-col space-y-2">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-lg font-bold">
-            <Box className="h-5 w-5 text-cyan-500" />
-            3D Electronics Laboratory
+          <h1 className="flex items-center gap-2 text-base font-bold">
+            <Box className="h-4 w-4 text-cyan-500" />
+            3D Electronics Laboratory — {activeWorkspace.project.name}
           </h1>
-          <p className="text-xs text-slate-500">
-            Canonical 3D workbench bound to <code className="font-mono">{activeWorkspace.rootPath}\circuit.json</code> (Three.js / R3F v9 viewport activates in Phase 2).
-          </p>
+        </div>
+        <div className="font-mono text-[11px] text-slate-500">
+          {activeWorkspace.circuit.components.length} components • {activeWorkspace.circuit.connections.length} wires
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-300 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Loaded Canonical 3D Component Instances ({activeWorkspace.circuit.components.length})
-        </div>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-left text-xs font-mono">
-            <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
-              <tr>
-                <th className="py-2 pr-4">Designator</th>
-                <th className="py-2 pr-4">Component ID</th>
-                <th className="py-2 pr-4">3D Position (mm)</th>
-                <th className="py-2 pr-4">Rotation (deg)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {activeWorkspace.circuit.components.map((c) => (
-                <tr key={c.instanceId} className="border-b border-slate-100 dark:border-slate-800/60">
-                  <td className="py-2 pr-4 font-semibold">{c.label}</td>
-                  <td className="py-2 pr-4">{c.componentId}</td>
-                  <td className="py-2 pr-4">[{c.transform3d.position.join(', ')}]</td>
-                  <td className="py-2 pr-4">[{c.transform3d.rotation.join(', ')}]</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="min-h-0 flex-1">
+        <Lab3DWorkspace />
       </div>
     </div>
   );

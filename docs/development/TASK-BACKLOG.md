@@ -21,11 +21,11 @@ Tracks concrete engineering work items organized by phase, owner role, and depen
 - [x] `P1-06` [Frontend] Implement Welcome Dashboard, New Project Wizard, Project Settings, Application Settings, and About views.
 - [x] `P1-07` [QA] Verify project CRUD persistence + `cargo test` + Vitest suite on Windows.
 
-## Phase 2: 3D Electronics Laboratory
-- [ ] `P2-01` [3D] Configure R3F v9 `<Canvas>`, studio lighting, OrbitControls, camera presets, and `2.54 mm` snapping workbench grid.
-- [ ] `P2-02` [3D] Build procedural/GLB models for MVP hardware (Arduino Uno R3, 830-pt breadboard, 5mm LED, resistor with color bands, tactile button, potentiometer).
-- [ ] `P2-03` [3D] Implement drag-and-drop placement, selection, XZ drag movement, 90° Y rotation, deletion, and undo/redo history.
-- [ ] `P2-04` [3D] Implement pin anchor markers, hover tooltips, and live 3D jumper wire rendering.
+## Phase 2: 3D Electronics Laboratory *(Complete)*
+- [x] `P2-01` [3D] Configure R3F v9 `<Canvas>`, studio lighting, OrbitControls, camera presets, and `2.54 mm` snapping workbench grid.
+- [x] `P2-02` [3D] Build procedural/GLB models for MVP hardware (Arduino Uno R3, 830-pt breadboard, 5mm LED, resistor with color bands, tactile button, potentiometer).
+- [x] `P2-03` [3D] Implement drag-and-drop placement, selection, XZ drag movement, 90° Y rotation, deletion, and undo/redo history.
+- [x] `P2-04` [3D] Implement pin anchor markers, hover tooltips, and live 3D jumper wire rendering.
 
 ## Phase 3: Component Registry & Hybrid Circuit Engine
 - [ ] `P3-01` [Circuit] Populate `component-library/` JSON catalog for MVP components + initial Phase 6 `VISUAL_ONLY` catalog entries.

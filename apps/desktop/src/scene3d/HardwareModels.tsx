@@ -1,0 +1,396 @@
+import { useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import type { CircuitComponentInstance } from '@nextgen/circuit-schema';
+import { computeResistorBands, getLedPalette } from './sceneMath';
+
+function ArduinoUno3D() {
+  return (
+    <group name="arduino-uno-r3">
+      {/* Main PCB (68.6 x 1.6 x 53.4 mm) */}
+      <mesh position={[0, 0.8, 0]} castShadow receiveShadow>
+        <boxGeometry args={[68.6, 1.6, 53.4]} />
+        <meshStandardMaterial color="#006d77" roughness={0.45} metalness={0.1} />
+      </mesh>
+
+      {/* Silkscreen decorative frame lines */}
+      <mesh position={[0, 1.65, 0]}>
+        <boxGeometry args={[64, 0.08, 49]} />
+        <meshStandardMaterial color="#0b8793" roughness={0.6} />
+      </mesh>
+
+      {/* USB-B Metallic Port */}
+      <mesh position={[-30.5, 7.1, -11.5]} castShadow>
+        <boxGeometry args={[16, 11, 12]} />
+        <meshStandardMaterial color="#cbd5e1" roughness={0.25} metalness={0.85} />
+      </mesh>
+
+      {/* DC Barrel Power Jack */}
+      <mesh position={[-30, 6.6, 17.5]} castShadow>
+        <boxGeometry args={[14, 10.5, 9]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.15} />
+      </mesh>
+
+      {/* ATmega328P DIP-28 Socket + IC */}
+      <mesh position={[10, 2.8, 8.5]} castShadow>
+        <boxGeometry args={[36, 2.2, 9.5]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.7} />
+      </mesh>
+      <mesh position={[10, 4.6, 8.5]} castShadow>
+        <boxGeometry args={[34.5, 2.2, 7.6]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.5} metalness={0.1} />
+      </mesh>
+
+      {/* 16 MHz Silver Crystal Oscillator */}
+      <mesh position={[-12, 3.0, 2.5]} castShadow>
+        <boxGeometry args={[10.5, 3.2, 4.2]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.2} metalness={0.9} />
+      </mesh>
+
+      {/* Reset Tactile Button */}
+      <mesh position={[-25, 2.8, -21]} castShadow>
+        <boxGeometry args={[5.5, 2.2, 5.5]} />
+        <meshStandardMaterial color="#94a3b8" roughness={0.35} metalness={0.7} />
+      </mesh>
+      <mesh position={[-25, 4.4, -21]} castShadow>
+        <cylinderGeometry args={[1.6, 1.6, 1.5, 16]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.4} />
+      </mesh>
+
+      {/* Top Female Pin Header Banks (AREF..D8 and D7..D0) */}
+      <mesh position={[-5.08, 5.8, -24.13]} castShadow>
+        <boxGeometry args={[21.4, 8.5, 2.8]} />
+        <meshStandardMaterial color="#111827" roughness={0.6} />
+      </mesh>
+      <mesh position={[18.39, 5.8, -24.13]} castShadow>
+        <boxGeometry args={[21.4, 8.5, 2.8]} />
+        <meshStandardMaterial color="#111827" roughness={0.6} />
+      </mesh>
+
+      {/* Bottom Female Pin Header Banks (Power & Analog A0..A5) */}
+      <mesh position={[2.54, 5.8, 24.13]} castShadow>
+        <boxGeometry args={[16.2, 8.5, 2.8]} />
+        <meshStandardMaterial color="#111827" roughness={0.6} />
+      </mesh>
+      <mesh position={[20.95, 5.8, 24.13]} castShadow>
+        <boxGeometry args={[16.2, 8.5, 2.8]} />
+        <meshStandardMaterial color="#111827" roughness={0.6} />
+      </mesh>
+
+      {/* ICSP 2x3 Male Header */}
+      <mesh position={[29.5, 4.2, 0]} castShadow>
+        <boxGeometry args={[5.2, 5.2, 7.8]} />
+        <meshStandardMaterial color="#334155" roughness={0.5} />
+      </mesh>
+
+      {/* On-Board Power LED (Green) & Pin 13 'L' LED (Amber) */}
+      <mesh position={[24, 2.2, -9]}>
+        <boxGeometry args={[2.0, 1.0, 1.4]} />
+        <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={0.6} />
+      </mesh>
+      <mesh position={[-12, 2.2, -13]}>
+        <boxGeometry args={[2.0, 1.0, 1.4]} />
+        <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.2} />
+      </mesh>
+    </group>
+  );
+}
+
+function Breadboard830_3D() {
+  const holesRef = useRef<THREE.InstancedMesh>(null);
+
+  const holePositions = useMemo(() => {
+    const coords: Array<[number, number, number]> = [];
+    // Terminal strips: 60 columns x 5 rows top & bottom (step 2.54 mm)
+    for (let col = 0; col < 60; col++) {
+      const x = -74.93 + col * 2.54;
+      for (let r = 0; r < 5; r++) {
+        coords.push([x, 9.52, -3.81 - r * 2.54]);
+        coords.push([x, 9.52, 3.81 + r * 2.54]);
+      }
+    }
+    // Power rail groups: 10 groups of 5 holes on top/bottom rails
+    for (let g = 0; g < 10; g++) {
+      const base = -68.58 + g * 15.24;
+      for (let i = 0; i < 5; i++) {
+        const x = base + i * 2.54;
+        coords.push([x, 9.52, -22.86]);
+        coords.push([x, 9.52, -20.32]);
+        coords.push([x, 9.52, 20.32]);
+        coords.push([x, 9.52, 22.86]);
+      }
+    }
+    return coords;
+  }, []);
+
+  useEffect(() => {
+    const mesh = holesRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    holePositions.forEach(([x, y, z], i) => {
+      dummy.position.set(x, y, z);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [holePositions]);
+
+  return (
+    <group name="breadboard-830">
+      {/* Main Off-White ABS Body */}
+      <mesh position={[0, 4.75, 0]} castShadow receiveShadow>
+        <boxGeometry args={[165.1, 9.5, 54.5]} />
+        <meshStandardMaterial color="#f1f5f9" roughness={0.55} metalness={0.02} />
+      </mesh>
+
+      {/* Center DIP Channel Trough */}
+      <mesh position={[0, 9.4, 0]}>
+        <boxGeometry args={[165.2, 0.8, 3.2]} />
+        <meshStandardMaterial color="#cbd5e1" roughness={0.7} />
+      </mesh>
+
+      {/* Red (+) and Blue (-) Power Rail Stripes */}
+      <mesh position={[0, 9.53, -24.8]}>
+        <boxGeometry args={[152, 0.08, 0.7]} />
+        <meshStandardMaterial color="#dc2626" />
+      </mesh>
+      <mesh position={[0, 9.53, -18.4]}>
+        <boxGeometry args={[152, 0.08, 0.7]} />
+        <meshStandardMaterial color="#2563eb" />
+      </mesh>
+      <mesh position={[0, 9.53, 18.4]}>
+        <boxGeometry args={[152, 0.08, 0.7]} />
+        <meshStandardMaterial color="#dc2626" />
+      </mesh>
+      <mesh position={[0, 9.53, 24.8]}>
+        <boxGeometry args={[152, 0.08, 0.7]} />
+        <meshStandardMaterial color="#2563eb" />
+      </mesh>
+
+      {/* Single-Draw-Call Instanced Tie-Point Holes */}
+      <instancedMesh ref={holesRef} args={[undefined, undefined, holePositions.length]}>
+        <boxGeometry args={[1.05, 0.14, 1.05]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.85} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+function Led5mm3D({ color }: { color: string }) {
+  const palette = getLedPalette(color);
+  return (
+    <group name="led-5mm">
+      {/* Anode (+) Long Lead & Cathode (-) Short Lead */}
+      <mesh position={[-1.27, 3.8, 0]} castShadow>
+        <cylinderGeometry args={[0.3, 0.3, 7.6, 10]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
+      </mesh>
+      <mesh position={[1.27, 3.3, 0]} castShadow>
+        <cylinderGeometry args={[0.3, 0.3, 6.6, 10]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
+      </mesh>
+
+      {/* Rim Base Flange */}
+      <mesh position={[0, 7.6, 0]} castShadow>
+        <cylinderGeometry args={[2.9, 2.9, 1.0, 24]} />
+        <meshStandardMaterial
+          color={palette.hex}
+          emissive={palette.emissive}
+          emissiveIntensity={0.25}
+          transparent
+          opacity={0.88}
+          roughness={0.2}
+        />
+      </mesh>
+
+      {/* Main Translucent Cylindrical Body */}
+      <mesh position={[0, 10.6, 0]} castShadow>
+        <cylinderGeometry args={[2.5, 2.5, 5.2, 24]} />
+        <meshStandardMaterial
+          color={palette.hex}
+          emissive={palette.emissive}
+          emissiveIntensity={0.35}
+          transparent
+          opacity={0.82}
+          roughness={0.15}
+        />
+      </mesh>
+
+      {/* Hemispherical Top Dome */}
+      <mesh position={[0, 13.2, 0]} castShadow>
+        <sphereGeometry args={[2.5, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial
+          color={palette.hex}
+          emissive={palette.emissive}
+          emissiveIntensity={0.35}
+          transparent
+          opacity={0.82}
+          roughness={0.15}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+function AxialResistor3D({
+  resistanceOhms,
+  tolerancePercent,
+}: {
+  resistanceOhms: number;
+  tolerancePercent: number;
+}) {
+  const [b1, b2, b3, b4] = computeResistorBands(resistanceOhms, tolerancePercent);
+  return (
+    <group name="resistor-axial">
+      {/* Vertical Leg Pins at exact -7.62mm and +7.62mm */}
+      <mesh position={[-7.62, 2.2, 0]} castShadow>
+        <cylinderGeometry args={[0.32, 0.32, 4.4, 10]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
+      </mesh>
+      <mesh position={[7.62, 2.2, 0]} castShadow>
+        <cylinderGeometry args={[0.32, 0.32, 4.4, 10]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
+      </mesh>
+
+      {/* Horizontal Wire Span */}
+      <mesh position={[0, 4.4, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.32, 0.32, 15.24, 10]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
+      </mesh>
+
+      {/* Ceramic Resistor Body */}
+      <mesh position={[0, 4.4, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[1.35, 1.35, 7.2, 20]} />
+        <meshStandardMaterial color="#e7cfa0" roughness={0.55} />
+      </mesh>
+      {/* End Caps */}
+      <mesh position={[-3.3, 4.4, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[1.55, 1.55, 1.2, 20]} />
+        <meshStandardMaterial color="#e7cfa0" roughness={0.55} />
+      </mesh>
+      <mesh position={[3.3, 4.4, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[1.55, 1.55, 1.2, 20]} />
+        <meshStandardMaterial color="#e7cfa0" roughness={0.55} />
+      </mesh>
+
+      {/* 4 Dynamic EIA Color Bands */}
+      {[
+        [-2.0, b1],
+        [-0.7, b2],
+        [0.6, b3],
+        [2.2, b4],
+      ].map(([x, hex], idx) => (
+        <mesh key={idx} position={[x as number, 4.4, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[1.41, 1.41, 0.55, 20]} />
+          <meshStandardMaterial color={hex as string} roughness={0.4} metalness={idx === 3 ? 0.6 : 0.1} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function PushButton3D({ pressed }: { pressed: boolean }) {
+  return (
+    <group name="pushbutton-tactile">
+      {/* 4 Metallic Gull-Wing Leads */}
+      {[
+        [-3.81, -2.54],
+        [3.81, -2.54],
+        [-3.81, 2.54],
+        [3.81, 2.54],
+      ].map(([x, z], i) => (
+        <mesh key={i} position={[x, 1.2, z]} castShadow>
+          <boxGeometry args={[0.7, 2.4, 0.7]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
+        </mesh>
+      ))}
+
+      {/* Main Switch Housing */}
+      <mesh position={[0, 2.8, 0]} castShadow>
+        <boxGeometry args={[6.2, 3.2, 6.2]} />
+        <meshStandardMaterial color="#334155" roughness={0.5} />
+      </mesh>
+
+      {/* Top Metallic Bezel Plate */}
+      <mesh position={[0, 4.45, 0]} castShadow>
+        <boxGeometry args={[6.0, 0.4, 6.0]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
+      </mesh>
+
+      {/* Depressible Black Plunger */}
+      <mesh position={[0, pressed ? 4.9 : 5.4, 0]} castShadow>
+        <cylinderGeometry args={[1.8, 1.8, 1.8, 20]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.45} />
+      </mesh>
+    </group>
+  );
+}
+
+function Potentiometer3D({ position }: { position: number }) {
+  const clamped = Math.max(0, Math.min(1, position));
+  const shaftAngleRad = ((-135 + clamped * 270) * Math.PI) / 180;
+
+  return (
+    <group name="potentiometer-10k">
+      {/* 3 Metallic Legs at Z = 6.35mm */}
+      {[-2.54, 0, 2.54].map((x, i) => (
+        <mesh key={i} position={[x, 2.4, 6.35]} castShadow>
+          <boxGeometry args={[0.8, 4.8, 0.5]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
+        </mesh>
+      ))}
+
+      {/* Blue Cylindrical Housing */}
+      <mesh position={[0, 5.2, 0]} castShadow>
+        <cylinderGeometry args={[8.0, 8.0, 7.0, 28]} />
+        <meshStandardMaterial color="#1d4ed8" roughness={0.45} metalness={0.15} />
+      </mesh>
+
+      {/* Brass Threaded Bushing */}
+      <mesh position={[0, 10.2, 0]} castShadow>
+        <cylinderGeometry args={[3.4, 3.4, 3.2, 20]} />
+        <meshStandardMaterial color="#d4af37" metalness={0.8} roughness={0.3} />
+      </mesh>
+
+      {/* Rotatable Knurled Knob with White Pointer */}
+      <group position={[0, 15.2, 0]} rotation={[0, -shaftAngleRad, 0]}>
+        <mesh castShadow>
+          <cylinderGeometry args={[5.5, 6.0, 7.2, 24]} />
+          <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.2} />
+        </mesh>
+        <mesh position={[0, 3.65, -2.2]}>
+          <boxGeometry args={[1.0, 0.3, 3.4]} />
+          <meshStandardMaterial color="#f8fafc" />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+export function HardwareModel3D({ instance }: { instance: CircuitComponentInstance }) {
+  switch (instance.componentId) {
+    case 'mcu.arduino.uno_r3':
+      return <ArduinoUno3D />;
+    case 'breadboard.full_830':
+      return <Breadboard830_3D />;
+    case 'actuator.led.5mm':
+      return <Led5mm3D color={String(instance.properties.color ?? 'red')} />;
+    case 'passive.resistor.through_hole':
+      return (
+        <AxialResistor3D
+          resistanceOhms={Number(instance.properties.resistanceOhms ?? 220)}
+          tolerancePercent={Number(instance.properties.tolerancePercent ?? 5)}
+        />
+      );
+    case 'passive.pushbutton.tactile':
+      return <PushButton3D pressed={Boolean(instance.properties.pressed)} />;
+    case 'passive.potentiometer.10k':
+      return <Potentiometer3D position={Number(instance.properties.position ?? 0.5)} />;
+    default:
+      return (
+        <mesh position={[0, 4, 0]} castShadow>
+          <boxGeometry args={[16, 8, 16]} />
+          <meshStandardMaterial color="#475569" roughness={0.6} />
+        </mesh>
+      );
+  }
+}

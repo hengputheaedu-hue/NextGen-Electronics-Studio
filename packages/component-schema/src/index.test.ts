@@ -1,11 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { SUPPORTED_BOARD_PRESETS, parseComponentDefinition } from './index.js';
+import {
+  MVP_COMPONENT_CATALOG,
+  SUPPORTED_BOARD_PRESETS,
+  getComponentDefinition,
+  parseComponentDefinition,
+} from './index.js';
 
 describe('@nextgen/component-schema', () => {
   it('exposes explicit capability statuses on all board presets', () => {
     expect(SUPPORTED_BOARD_PRESETS.length).toBeGreaterThanOrEqual(5);
     const uno = SUPPORTED_BOARD_PRESETS.find((b) => b.componentId === 'mcu.arduino.uno_r3');
     expect(uno?.capabilityStatus).toBe('SIMULATABLE');
+  });
+
+  it('validates every entry in the canonical MVP_COMPONENT_CATALOG', () => {
+    expect(MVP_COMPONENT_CATALOG.length).toBe(6);
+    for (const def of MVP_COMPONENT_CATALOG) {
+      const parsed = parseComponentDefinition(def);
+      expect(parsed.pins.length).toBeGreaterThanOrEqual(2);
+    }
+    const uno = getComponentDefinition('mcu.arduino.uno_r3');
+    expect(uno?.pins.find((p) => p.pinId === 'D13')?.avrPort).toEqual({ port: 'B', bit: 5 });
   });
 
   it('validates a canonical component definition', () => {

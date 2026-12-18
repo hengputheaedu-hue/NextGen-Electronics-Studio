@@ -1,0 +1,465 @@
+import type { ComponentDefinition, PinDefinition } from './index.js';
+
+function makeUnoPins(): PinDefinition[] {
+  const pins: PinDefinition[] = [];
+  const headerY = 10.2;
+  const topZ = -24.13;
+  const botZ = 24.13;
+
+  // Top digital header (left to right: AREF, GND_TOP, D13..D8, gap, D7..D0)
+  const topLeft: Array<{
+    pinId: string;
+    label: string;
+    types: PinDefinition['types'];
+    avrPort?: PinDefinition['avrPort'];
+  }> = [
+    { pinId: 'AREF', label: 'AREF', types: ['analog'] },
+    { pinId: 'GND_TOP', label: 'GND', types: ['ground'] },
+    { pinId: 'D13', label: 'D13', types: ['digital', 'spi_sck'], avrPort: { port: 'B', bit: 5 } },
+    { pinId: 'D12', label: 'D12', types: ['digital', 'spi_miso'], avrPort: { port: 'B', bit: 4 } },
+    { pinId: 'D11', label: 'D11', types: ['digital', 'pwm', 'spi_mosi'], avrPort: { port: 'B', bit: 3 } },
+    { pinId: 'D10', label: 'D10', types: ['digital', 'pwm', 'spi_ss'], avrPort: { port: 'B', bit: 2 } },
+    { pinId: 'D9', label: 'D9', types: ['digital', 'pwm'], avrPort: { port: 'B', bit: 1 } },
+    { pinId: 'D8', label: 'D8', types: ['digital'], avrPort: { port: 'B', bit: 0 } },
+  ];
+
+  topLeft.forEach((p, idx) => {
+    pins.push({
+      pinId: p.pinId,
+      label: p.label,
+      types: p.types,
+      avrPort: p.avrPort,
+      nominalVoltage: p.types.includes('ground') ? 0 : 5,
+      maxVoltage: 5.5,
+      maxCurrentMa: p.types.includes('ground') ? 200 : 40,
+      position3d: [-13.97 + idx * 2.54, headerY, topZ],
+      position2d: { x: 220, y: 20 + idx * 18, side: 'right' },
+    });
+  });
+
+  const topRight: Array<{
+    pinId: string;
+    label: string;
+    types: PinDefinition['types'];
+    avrPort: PinDefinition['avrPort'];
+  }> = [
+    { pinId: 'D7', label: 'D7', types: ['digital'], avrPort: { port: 'D', bit: 7 } },
+    { pinId: 'D6', label: 'D6', types: ['digital', 'pwm'], avrPort: { port: 'D', bit: 6 } },
+    { pinId: 'D5', label: 'D5', types: ['digital', 'pwm'], avrPort: { port: 'D', bit: 5 } },
+    { pinId: 'D4', label: 'D4', types: ['digital'], avrPort: { port: 'D', bit: 4 } },
+    { pinId: 'D3', label: 'D3', types: ['digital', 'pwm'], avrPort: { port: 'D', bit: 3 } },
+    { pinId: 'D2', label: 'D2', types: ['digital'], avrPort: { port: 'D', bit: 2 } },
+    { pinId: 'D1', label: 'D1/TX', types: ['digital', 'uart_tx'], avrPort: { port: 'D', bit: 1 } },
+    { pinId: 'D0', label: 'D0/RX', types: ['digital', 'uart_rx'], avrPort: { port: 'D', bit: 0 } },
+  ];
+
+  topRight.forEach((p, idx) => {
+    pins.push({
+      pinId: p.pinId,
+      label: p.label,
+      types: p.types,
+      avrPort: p.avrPort,
+      nominalVoltage: 5,
+      maxVoltage: 5.5,
+      maxCurrentMa: 40,
+      position3d: [9.5 + idx * 2.54, headerY, topZ],
+      position2d: { x: 220, y: 170 + idx * 18, side: 'right' },
+    });
+  });
+
+  // Bottom power header
+  const powerPins: Array<{
+    pinId: string;
+    label: string;
+    types: PinDefinition['types'];
+    nominalVoltage: number;
+    maxVoltage: number;
+  }> = [
+    { pinId: 'RESET', label: 'RESET', types: ['digital'], nominalVoltage: 5, maxVoltage: 5.5 },
+    { pinId: '3V3', label: '3.3V', types: ['power_out'], nominalVoltage: 3.3, maxVoltage: 3.6 },
+    { pinId: '5V', label: '5V', types: ['power_out'], nominalVoltage: 5, maxVoltage: 5.5 },
+    { pinId: 'GND_1', label: 'GND', types: ['ground'], nominalVoltage: 0, maxVoltage: 0.3 },
+    { pinId: 'GND_2', label: 'GND', types: ['ground'], nominalVoltage: 0, maxVoltage: 0.3 },
+    { pinId: 'VIN', label: 'VIN', types: ['power_in'], nominalVoltage: 9, maxVoltage: 12 },
+  ];
+
+  powerPins.forEach((p, idx) => {
+    pins.push({
+      pinId: p.pinId,
+      label: p.label,
+      types: p.types,
+      nominalVoltage: p.nominalVoltage,
+      maxVoltage: p.maxVoltage,
+      maxCurrentMa: 500,
+      position3d: [-3.81 + idx * 2.54, headerY, botZ],
+      position2d: { x: 0, y: 20 + idx * 20, side: 'left' },
+    });
+  });
+
+  // Bottom analog header A0..A5
+  for (let i = 0; i < 6; i++) {
+    const types: PinDefinition['types'] =
+      i === 4
+        ? ['analog', 'digital', 'i2c_sda']
+        : i === 5
+          ? ['analog', 'digital', 'i2c_scl']
+          : ['analog', 'digital'];
+    pins.push({
+      pinId: `A${i}`,
+      label: `A${i}`,
+      types,
+      avrPort: { port: 'C', bit: i },
+      nominalVoltage: 5,
+      maxVoltage: 5.5,
+      maxCurrentMa: 40,
+      position3d: [14.6 + i * 2.54, headerY, botZ],
+      position2d: { x: 0, y: 160 + i * 20, side: 'left' },
+    });
+  }
+
+  return pins;
+}
+
+function makeBreadboardPins(): PinDefinition[] {
+  const pins: PinDefinition[] = [];
+  const topY = 9.8;
+
+  // Power rail terminals (left, center, right taps)
+  const railXs = [-68.58, 0, 68.58];
+  railXs.forEach((x, idx) => {
+    pins.push(
+      {
+        pinId: `RAIL_TOP_POS_${idx + 1}`,
+        label: `+5V Rail T${idx + 1}`,
+        types: ['passive'],
+        position3d: [x, topY, -22.86],
+        position2d: { x: 40 + idx * 80, y: 0, side: 'top' },
+      },
+      {
+        pinId: `RAIL_TOP_NEG_${idx + 1}`,
+        label: `GND Rail T${idx + 1}`,
+        types: ['passive'],
+        position3d: [x, topY, -20.32],
+        position2d: { x: 40 + idx * 80, y: 20, side: 'top' },
+      },
+      {
+        pinId: `RAIL_BOT_POS_${idx + 1}`,
+        label: `+5V Rail B${idx + 1}`,
+        types: ['passive'],
+        position3d: [x, topY, 20.32],
+        position2d: { x: 40 + idx * 80, y: 120, side: 'bottom' },
+      },
+      {
+        pinId: `RAIL_BOT_NEG_${idx + 1}`,
+        label: `GND Rail B${idx + 1}`,
+        types: ['passive'],
+        position3d: [x, topY, 22.86],
+        position2d: { x: 40 + idx * 80, y: 140, side: 'bottom' },
+      }
+    );
+  });
+
+  // Representative 12 columns across top (row e) & bottom (row f) strips at 10.16mm spacing (4x 2.54mm)
+  for (let col = 0; col < 12; col++) {
+    const x = -55.88 + col * 10.16;
+    const stripNum = (col + 1) * 5;
+    pins.push(
+      {
+        pinId: `T${stripNum}`,
+        label: `Col ${stripNum} (a-e)`,
+        types: ['passive'],
+        position3d: [x, topY, -6.35],
+        position2d: { x: 20 + col * 18, y: 50, side: 'top' },
+      },
+      {
+        pinId: `B${stripNum}`,
+        label: `Col ${stripNum} (f-j)`,
+        types: ['passive'],
+        position3d: [x, topY, 6.35],
+        position2d: { x: 20 + col * 18, y: 90, side: 'bottom' },
+      }
+    );
+  }
+
+  return pins;
+}
+
+export const MVP_COMPONENT_CATALOG: readonly ComponentDefinition[] = [
+  {
+    schemaVersion: '1.0.0',
+    id: 'mcu.arduino.uno_r3',
+    name: 'Arduino Uno R3',
+    category: 'microcontrollers',
+    description:
+      'ATmega328P 8-bit AVR microcontroller board operating at 16 MHz / 5V logic with 14 digital I/O (6 PWM), 6 analog inputs, and USB-UART serial.',
+    manufacturer: 'Arduino',
+    modelNumber: 'A000066',
+    capabilityStatus: 'SIMULATABLE',
+    supportedEngines: ['avr8js'],
+    toolchainTarget: {
+      fqbn: 'arduino:avr:uno',
+      architecture: 'avr',
+      mcu: 'atmega328p',
+      clockHz: 16_000_000,
+    },
+    electrical: {
+      operatingVoltage: 5.0,
+      minVoltage: 4.5,
+      maxVoltage: 5.5,
+      maxCurrentMa: 200,
+    },
+    defaultProperties: {},
+    pins: makeUnoPins(),
+    model3d: {
+      path: 'procedural://arduino-uno-r3',
+      scale: [1, 1, 1],
+      dimensionsMm: [68.6, 14.5, 53.4],
+      isPlaceholder: false,
+    },
+    icon: 'cpu',
+    documentation: 'Primary MVP target board backed by avr8js ATmega328P firmware execution.',
+    simulationModelRef: 'avr8js/atmega328p',
+  },
+  {
+    schemaVersion: '1.0.0',
+    id: 'breadboard.full_830',
+    name: 'Breadboard (830 Tie-Points)',
+    category: 'breadboards',
+    description:
+      'Full-size solderless prototyping breadboard with dual power rails and 2.54 mm (0.1 inch) terminal strips.',
+    manufacturer: 'Generic',
+    modelNumber: 'MB-102',
+    capabilityStatus: 'SIMULATABLE',
+    supportedEngines: ['avr8js', 'circuit-core'],
+    electrical: {
+      maxVoltage: 30,
+      maxCurrentMa: 1000,
+    },
+    defaultProperties: {},
+    pins: makeBreadboardPins(),
+    model3d: {
+      path: 'procedural://breadboard-830',
+      scale: [1, 1, 1],
+      dimensionsMm: [165.1, 9.5, 54.5],
+      isPlaceholder: false,
+    },
+    icon: 'grid',
+    documentation: 'Power rails run horizontally; terminal columns a–e and f–j connect vertically.',
+    simulationModelRef: 'circuit-core/breadboard',
+  },
+  {
+    schemaVersion: '1.0.0',
+    id: 'actuator.led.5mm',
+    name: '5mm LED',
+    category: 'actuators',
+    description:
+      'Standard 5mm through-hole light-emitting diode. Always place a series current-limiting resistor (e.g. 220 Ω on 5V GPIO).',
+    manufacturer: 'Generic',
+    modelNumber: 'LED-5MM',
+    capabilityStatus: 'SIMULATABLE',
+    supportedEngines: ['avr8js'],
+    electrical: {
+      forwardVoltage: 2.0,
+      maxVoltage: 5.0,
+      maxCurrentMa: 20,
+    },
+    defaultProperties: {
+      color: 'red',
+      forwardVoltage: 2.0,
+      maxCurrentMa: 20,
+    },
+    pins: [
+      {
+        pinId: 'ANODE',
+        label: 'Anode (+)',
+        types: ['passive'],
+        maxVoltage: 5.5,
+        maxCurrentMa: 20,
+        position3d: [-1.27, 1.0, 0],
+        position2d: { x: 0, y: 20, side: 'left' },
+      },
+      {
+        pinId: 'CATHODE',
+        label: 'Cathode (-)',
+        types: ['passive'],
+        maxVoltage: 5.5,
+        maxCurrentMa: 20,
+        position3d: [1.27, 1.0, 0],
+        position2d: { x: 100, y: 20, side: 'right' },
+      },
+    ],
+    model3d: {
+      path: 'procedural://led-5mm',
+      scale: [1, 1, 1],
+      dimensionsMm: [5.8, 16.0, 5.8],
+      isPlaceholder: false,
+    },
+    icon: 'lightbulb',
+    documentation: 'Anode (+) is the longer lead; Cathode (-) is adjacent to the flat rim.',
+    simulationModelRef: 'models/led-5mm',
+  },
+  {
+    schemaVersion: '1.0.0',
+    id: 'passive.resistor.through_hole',
+    name: 'Axial Resistor (1/4W)',
+    category: 'passive-components',
+    description:
+      'Through-hole carbon/metal film resistor with automatic 4-band EIA color code rendering and current-limiting simulation.',
+    manufacturer: 'Generic',
+    modelNumber: 'CFR-25',
+    capabilityStatus: 'SIMULATABLE',
+    supportedEngines: ['avr8js', 'circuit-core', 'ngspice'],
+    electrical: {
+      defaultResistanceOhms: 220,
+      maxVoltage: 250,
+    },
+    defaultProperties: {
+      resistanceOhms: 220,
+      tolerancePercent: 5,
+      powerRatingWatts: 0.25,
+    },
+    pins: [
+      {
+        pinId: 'A',
+        label: 'Lead A',
+        types: ['passive'],
+        position3d: [-7.62, 1.0, 0],
+        position2d: { x: 0, y: 20, side: 'left' },
+      },
+      {
+        pinId: 'B',
+        label: 'Lead B',
+        types: ['passive'],
+        position3d: [7.62, 1.0, 0],
+        position2d: { x: 100, y: 20, side: 'right' },
+      },
+    ],
+    model3d: {
+      path: 'procedural://resistor-axial',
+      scale: [1, 1, 1],
+      dimensionsMm: [16.0, 6.2, 3.2],
+      isPlaceholder: false,
+    },
+    icon: 'resistor',
+    documentation: 'Non-polarized current-limiting or voltage-divider resistor.',
+    simulationModelRef: 'models/resistor',
+  },
+  {
+    schemaVersion: '1.0.0',
+    id: 'passive.pushbutton.tactile',
+    name: 'Tactile Push Button (6mm)',
+    category: 'passive-components',
+    description:
+      '4-pin momentary SPST tactile switch. Pins 1A–1B and 2A–2B are paired; pressing closes the contact.',
+    manufacturer: 'Generic',
+    modelNumber: 'B3F-1000',
+    capabilityStatus: 'SIMULATABLE',
+    supportedEngines: ['avr8js'],
+    electrical: {
+      maxVoltage: 24,
+      maxCurrentMa: 50,
+    },
+    defaultProperties: {
+      pressed: false,
+    },
+    pins: [
+      {
+        pinId: '1A',
+        label: 'Pin 1A',
+        types: ['passive'],
+        position3d: [-3.81, 1.0, -2.54],
+        position2d: { x: 0, y: 12, side: 'left' },
+      },
+      {
+        pinId: '2A',
+        label: 'Pin 2A',
+        types: ['passive'],
+        position3d: [3.81, 1.0, -2.54],
+        position2d: { x: 100, y: 12, side: 'right' },
+      },
+      {
+        pinId: '1B',
+        label: 'Pin 1B',
+        types: ['passive'],
+        position3d: [-3.81, 1.0, 2.54],
+        position2d: { x: 0, y: 36, side: 'left' },
+      },
+      {
+        pinId: '2B',
+        label: 'Pin 2B',
+        types: ['passive'],
+        position3d: [3.81, 1.0, 2.54],
+        position2d: { x: 100, y: 36, side: 'right' },
+      },
+    ],
+    model3d: {
+      path: 'procedural://pushbutton-tactile',
+      scale: [1, 1, 1],
+      dimensionsMm: [8.0, 6.0, 6.4],
+      isPlaceholder: false,
+    },
+    icon: 'toggle',
+    documentation: 'Use with INPUT_PULLUP or external 10 kΩ pull-down resistor on Arduino GPIO.',
+    simulationModelRef: 'models/pushbutton',
+  },
+  {
+    schemaVersion: '1.0.0',
+    id: 'passive.potentiometer.10k',
+    name: 'Rotary Potentiometer (10kΩ)',
+    category: 'passive-components',
+    description:
+      'Linear B10K 3-terminal rotary potentiometer outputting a variable analog voltage on the center wiper pin.',
+    manufacturer: 'Generic',
+    modelNumber: 'WH148-B10K',
+    capabilityStatus: 'SIMULATABLE',
+    supportedEngines: ['avr8js'],
+    electrical: {
+      defaultResistanceOhms: 10000,
+      maxVoltage: 20,
+    },
+    defaultProperties: {
+      resistanceOhms: 10000,
+      position: 0.5,
+    },
+    pins: [
+      {
+        pinId: 'VCC',
+        label: 'Terminal 1 (VCC)',
+        types: ['passive'],
+        position3d: [-2.54, 1.0, 6.35],
+        position2d: { x: 0, y: 10, side: 'left' },
+      },
+      {
+        pinId: 'WIPER',
+        label: 'Wiper (OUT)',
+        types: ['analog', 'passive'],
+        position3d: [0, 1.0, 6.35],
+        position2d: { x: 100, y: 24, side: 'right' },
+      },
+      {
+        pinId: 'GND',
+        label: 'Terminal 3 (GND)',
+        types: ['passive'],
+        position3d: [2.54, 1.0, 6.35],
+        position2d: { x: 0, y: 38, side: 'left' },
+      },
+    ],
+    model3d: {
+      path: 'procedural://potentiometer-10k',
+      scale: [1, 1, 1],
+      dimensionsMm: [16.5, 22.0, 16.5],
+      isPlaceholder: false,
+    },
+    icon: 'gauge',
+    documentation: 'Connect outer terminals to 5V and GND and wiper to Arduino A0–A5.',
+    simulationModelRef: 'models/potentiometer',
+  },
+];
+
+export const MVP_COMPONENT_MAP: ReadonlyMap<string, ComponentDefinition> = new Map(
+  MVP_COMPONENT_CATALOG.map((def) => [def.id, def])
+);
+
+export function getComponentDefinition(componentId: string): ComponentDefinition | undefined {
+  return MVP_COMPONENT_MAP.get(componentId);
+}

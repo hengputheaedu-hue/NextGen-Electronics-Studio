@@ -1,39 +1,75 @@
-import { SUPPORTED_BOARD_PRESETS } from '@nextgen/component-schema';
+import {
+  MVP_COMPONENT_CATALOG,
+  SUPPORTED_BOARD_PRESETS,
+} from '@nextgen/component-schema';
 import { CapabilityBadge } from '../../components/CapabilityBadge';
 import { useStudioStore } from '../../stores/useStudioStore';
 import { HelpCircle, Layers, Sparkles, Wrench } from 'lucide-react';
 
 export function ComponentLibraryView() {
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <h1 className="flex items-center gap-2 text-lg font-bold">
-        <Layers className="h-5 w-5 text-cyan-500" />
-        Component Library Manager
-      </h1>
-      <p className="text-xs text-slate-500">
-        Every board and component explicitly declares its simulation capability status. Full MVP passive/actuator/breadboard JSON registry loads in Phase 3.
-      </p>
-
-      <div className="grid gap-3 md:grid-cols-2">
-        {SUPPORTED_BOARD_PRESETS.map((b) => (
-          <div
-            key={b.componentId}
-            className="rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-sm font-semibold">{b.name}</div>
-                <div className="font-mono text-[11px] text-slate-500">{b.componentId}</div>
-              </div>
-              <CapabilityBadge status={b.capabilityStatus} />
-            </div>
-            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{b.summary}</p>
-            <div className="mt-2 text-[11px] font-mono text-slate-500">
-              Availability: {b.phaseAvailability} • Engine: {b.preferredEngine}
-            </div>
-          </div>
-        ))}
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div>
+        <h1 className="flex items-center gap-2 text-lg font-bold">
+          <Layers className="h-5 w-5 text-cyan-500" />
+          Component Library Manager
+        </h1>
+        <p className="text-xs text-slate-500">
+          Every component and board explicitly declares its simulation capability status and metric pinout.
+        </p>
       </div>
+
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Active 3D MVP Components ({MVP_COMPONENT_CATALOG.length})
+        </h2>
+        <div className="grid gap-3 md:grid-cols-2">
+          {MVP_COMPONENT_CATALOG.map((comp) => (
+            <div
+              key={comp.id}
+              className="rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold">{comp.name}</div>
+                  <div className="font-mono text-[11px] text-slate-500">{comp.id}</div>
+                </div>
+                <CapabilityBadge status={comp.capabilityStatus} />
+              </div>
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{comp.description}</p>
+              <div className="mt-2 text-[11px] font-mono text-slate-500">
+                Pins: {comp.pins.length} • Size: {comp.model3d.dimensionsMm.join('×')} mm • Engines: {comp.supportedEngines.join(', ')}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Microcontroller Roadmap ({SUPPORTED_BOARD_PRESETS.length})
+        </h2>
+        <div className="grid gap-3 md:grid-cols-2">
+          {SUPPORTED_BOARD_PRESETS.map((b) => (
+            <div
+              key={b.componentId}
+              className="rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold">{b.name}</div>
+                  <div className="font-mono text-[11px] text-slate-500">{b.componentId}</div>
+                </div>
+                <CapabilityBadge status={b.capabilityStatus} />
+              </div>
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{b.summary}</p>
+              <div className="mt-2 text-[11px] font-mono text-slate-500">
+                Availability: {b.phaseAvailability} • Engine: {b.preferredEngine}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

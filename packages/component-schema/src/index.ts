@@ -106,6 +106,12 @@ export function parseComponentDefinition(input: unknown): ComponentDefinition {
   return ComponentDefinitionSchema.parse(input);
 }
 
+export {
+  MVP_COMPONENT_CATALOG,
+  MVP_COMPONENT_MAP,
+  getComponentDefinition,
+} from './mvpCatalog.js';
+
 export interface BoardPreset {
   componentId: string;
   name: string;

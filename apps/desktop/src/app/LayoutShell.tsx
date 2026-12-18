@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useStudioStore } from '../stores/useStudioStore';
 import { studioApi } from '../services/studioApi';
+import { ComponentInspector } from '../components/ComponentInspector';
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Dashboard', icon: Home },
@@ -68,12 +69,16 @@ export function LayoutShell() {
     rightSidebarOpen,
     logs,
     validationIssues,
+    undoStack,
+    redoStack,
     updateStatus,
     availableUpdate,
     updateProgress,
     updateMessage,
     saveActiveProject,
     openProjectAtPath,
+    undoCircuit,
+    redoCircuit,
     setTheme,
     setBottomTab,
     toggleBottomPanel,
@@ -94,11 +99,24 @@ export function LayoutShell() {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         navigate('/new-project');
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        if (undoStack.length > 0) {
+          e.preventDefault();
+          undoCircuit();
+        }
+      } else if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')
+      ) {
+        if (redoStack.length > 0) {
+          e.preventDefault();
+          redoCircuit();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeWorkspace, navigate, saveActiveProject]);
+  }, [activeWorkspace, navigate, saveActiveProject, undoStack.length, redoStack.length, undoCircuit, redoCircuit]);
 
   const handleOpenFolder = async () => {
     const picked = await studioApi.pickDirectory('Open Portable Project Directory');
@@ -155,8 +173,18 @@ export function LayoutShell() {
 
           <div className="mx-1 h-4 w-px bg-slate-300 dark:bg-slate-700" />
 
-          <ToolbarButton icon={Undo2} title="Undo (Phase 2 3D/2D History)" disabled />
-          <ToolbarButton icon={Redo2} title="Redo (Phase 2 3D/2D History)" disabled />
+          <ToolbarButton
+            icon={Undo2}
+            title="Undo Circuit Action (Ctrl+Z)"
+            onClick={undoCircuit}
+            disabled={undoStack.length === 0}
+          />
+          <ToolbarButton
+            icon={Redo2}
+            title="Redo Circuit Action (Ctrl+Y)"
+            onClick={redoCircuit}
+            disabled={redoStack.length === 0}
+          />
 
           <div className="mx-1 h-4 w-px bg-slate-300 dark:bg-slate-700" />
 
@@ -456,62 +484,7 @@ export function LayoutShell() {
             <div className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               Inspector
             </div>
-            {activeWorkspace ? (
-              <div className="space-y-4">
-                <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-950">
-                  <div className="text-[10px] uppercase text-slate-500">Target Board</div>
-                  <div className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
-                    {activeWorkspace.project.board.componentId}
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] font-mono text-slate-600 dark:text-slate-400">
-                    <div>MCU: {activeWorkspace.project.board.mcu}</div>
-                    <div>Logic: {activeWorkspace.project.board.logicVoltage}V</div>
-                    <div>Clock: {(activeWorkspace.project.board.clockHz / 1_000_000).toFixed(0)} MHz</div>
-                    <div>Engine: {activeWorkspace.project.simulation.preferredEngine}</div>
-                  </div>
-                </div>
-
-                <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-950">
-                  <div className="text-[10px] uppercase text-slate-500">Canonical Circuit</div>
-                  <div className="mt-1.5 space-y-1 text-[11px]">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Schema</span>
-                      <span className="font-mono">{activeWorkspace.circuit.schemaVersion}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Components</span>
-                      <span className="font-mono">{activeWorkspace.circuit.components.length}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Connections</span>
-                      <span className="font-mono">{activeWorkspace.circuit.connections.length}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-950">
-                  <div className="text-[10px] uppercase text-slate-500">Capabilities</div>
-                  <div className="mt-1.5 grid grid-cols-2 gap-1 text-[11px]">
-                    {Object.entries(activeWorkspace.project.simulation.capabilities).map(
-                      ([cap, enabled]) => (
-                        <div key={cap} className="flex items-center gap-1.5">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              enabled ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-600'
-                            }`}
-                          />
-                          <span className="truncate text-slate-600 dark:text-slate-300">{cap}</span>
-                        </div>
-                      )
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-slate-500">
-                Select or create a project to inspect board electrical specs, pins, and simulation capabilities.
-              </p>
-            )}
+            <ComponentInspector />
           </aside>
         )}
       </div>
