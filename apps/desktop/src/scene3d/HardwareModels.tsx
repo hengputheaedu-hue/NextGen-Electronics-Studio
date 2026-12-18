@@ -389,6 +389,156 @@ function Potentiometer3D({ position }: { position: number }) {
   );
 }
 
+function ServoSg90_3D({ angleDeg }: { angleDeg: number }) {
+  const clamped = Math.max(0, Math.min(180, angleDeg));
+  const hornRad = ((clamped - 90) * Math.PI) / 180;
+  return (
+    <group name="servo-sg90">
+      {/* Translucent Blue SG90 Housing */}
+      <mesh position={[0, 11.2, 0]} castShadow>
+        <boxGeometry args={[22.5, 22.4, 11.8]} />
+        <meshStandardMaterial color="#2563eb" roughness={0.35} transparent opacity={0.9} />
+      </mesh>
+      {/* Mounting Ears */}
+      <mesh position={[0, 16.0, 0]} castShadow>
+        <boxGeometry args={[32.0, 2.2, 11.8]} />
+        <meshStandardMaterial color="#1d4ed8" roughness={0.4} />
+      </mesh>
+      {/* Gear Cap */}
+      <mesh position={[5.2, 24.0, 0]} castShadow>
+        <cylinderGeometry args={[5.5, 5.5, 3.4, 20]} />
+        <meshStandardMaterial color="#1e40af" roughness={0.35} />
+      </mesh>
+      {/* Live Rotating White Servo Horn */}
+      <group position={[5.2, 26.4, 0]} rotation={[0, -hornRad, 0]}>
+        <mesh castShadow>
+          <cylinderGeometry args={[2.2, 2.2, 1.8, 16]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.4} />
+        </mesh>
+        <mesh position={[6.5, 0.3, 0]} castShadow>
+          <boxGeometry args={[14.0, 1.4, 3.2]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.4} />
+        </mesh>
+      </group>
+      {/* 3-Wire Header Pins */}
+      {[-2.54, 0, 2.54].map((x, i) => (
+        <mesh key={i} position={[x, 1.4, 6.35]}>
+          <boxGeometry args={[0.7, 2.8, 0.7]} />
+          <meshStandardMaterial color={i === 0 ? '#78350f' : i === 1 ? '#dc2626' : '#f97316'} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function PiezoBuzzer3D({ active }: { active: boolean }) {
+  return (
+    <group name="buzzer-piezo">
+      {/* 2 Metallic Pins */}
+      {[-2.54, 2.54].map((x, i) => (
+        <mesh key={i} position={[x, 1.5, 0]}>
+          <cylinderGeometry args={[0.35, 0.35, 3.0, 10]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
+        </mesh>
+      ))}
+      {/* Black Cylindrical Acoustic Housing */}
+      <mesh position={[0, 6.5, 0]} castShadow>
+        <cylinderGeometry args={[6.0, 6.0, 7.5, 28]} />
+        <meshStandardMaterial color="#111827" roughness={0.5} />
+      </mesh>
+      {/* Acoustic Aperture Ring (glows subtly cyan when oscillating) */}
+      <mesh position={[0, 10.3, 0]}>
+        <cylinderGeometry args={[2.0, 2.0, 0.2, 20]} />
+        <meshStandardMaterial
+          color={active ? '#22d3ee' : '#334155'}
+          emissive={active ? '#06b6d4' : '#000000'}
+          emissiveIntensity={active ? 1.4 : 0}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+function RgbLed3D({ r, g, b }: { r: number; g: number; b: number }) {
+  const cr = Math.round(Math.max(0, Math.min(1, r)) * 255);
+  const cg = Math.round(Math.max(0, Math.min(1, g)) * 255);
+  const cb = Math.round(Math.max(0, Math.min(1, b)) * 255);
+  const lit = cr + cg + cb > 15;
+  const hex = lit
+    ? `#${cr.toString(16).padStart(2, '0')}${cg.toString(16).padStart(2, '0')}${cb.toString(16).padStart(2, '0')}`
+    : '#e2e8f0';
+  return (
+    <group name="rgb-led-5mm">
+      {[-3.81, -1.27, 1.27, 3.81].map((x, i) => (
+        <mesh key={i} position={[x, 3.6, 0]}>
+          <cylinderGeometry args={[0.28, 0.28, 7.2, 10]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
+        </mesh>
+      ))}
+      <mesh position={[0, 10.4, 0]} castShadow>
+        <cylinderGeometry args={[2.6, 2.6, 5.2, 24]} />
+        <meshStandardMaterial
+          color={hex}
+          emissive={hex}
+          emissiveIntensity={lit ? 2.2 : 0.08}
+          transparent
+          opacity={lit ? 0.96 : 0.78}
+          roughness={0.18}
+        />
+      </mesh>
+      <mesh position={[0, 13.0, 0]} castShadow>
+        <sphereGeometry args={[2.6, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial
+          color={hex}
+          emissive={hex}
+          emissiveIntensity={lit ? 2.4 : 0.08}
+          transparent
+          opacity={lit ? 0.98 : 0.78}
+          roughness={0.18}
+        />
+      </mesh>
+      {lit && <pointLight position={[0, 14.5, 0]} color={hex} intensity={14} distance={42} decay={2} />}
+    </group>
+  );
+}
+
+function UltrasonicHcSr04_3D({ echoActive }: { echoActive: boolean }) {
+  return (
+    <group name="hc-sr04">
+      {/* Blue Vertical Sensor PCB */}
+      <mesh position={[0, 12.0, 0]} castShadow>
+        <boxGeometry args={[45.0, 20.0, 1.8]} />
+        <meshStandardMaterial color="#1d4ed8" roughness={0.45} />
+      </mesh>
+      {/* Left & Right Metallic Ultrasonic Transducers */}
+      {[-12.5, 12.5].map((x, i) => (
+        <group key={i} position={[x, 12.0, 5.5]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[7.8, 7.8, 10.0, 24]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 5.1, 0]}>
+            <cylinderGeometry args={[6.4, 6.4, 0.3, 20]} />
+            <meshStandardMaterial
+              color={echoActive ? '#22d3ee' : '#334155'}
+              emissive={echoActive ? '#06b6d4' : '#000000'}
+              emissiveIntensity={echoActive ? 1.2 : 0}
+              roughness={0.6}
+            />
+          </mesh>
+        </group>
+      ))}
+      {/* 4 Bottom Header Pins */}
+      {[-3.81, -1.27, 1.27, 3.81].map((x, i) => (
+        <mesh key={i} position={[x, 1.5, 7.62]}>
+          <boxGeometry args={[0.65, 3.0, 0.65]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.2} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function HardwareModel3D({
   instance,
   simPeripheralState,
@@ -433,6 +583,24 @@ export function HardwareModel3D({
           position={Number(simPeripheralState?.position ?? instance.properties.position ?? 0.5)}
         />
       );
+    case 'actuators.servo.sg90':
+      return (
+        <ServoSg90_3D
+          angleDeg={Number(simPeripheralState?.angleDeg ?? instance.properties.angleDeg ?? 90)}
+        />
+      );
+    case 'actuator.buzzer.piezo':
+      return <PiezoBuzzer3D active={Boolean(simPeripheralState?.active ?? false)} />;
+    case 'actuator.rgb_led.common_cathode':
+      return (
+        <RgbLed3D
+          r={Number(simPeripheralState?.r ?? 0)}
+          g={Number(simPeripheralState?.g ?? 0)}
+          b={Number(simPeripheralState?.b ?? 0)}
+        />
+      );
+    case 'sensors.ultrasonic.hc_sr04':
+      return <UltrasonicHcSr04_3D echoActive={Boolean(simPeripheralState?.echoActive ?? false)} />;
     default:
       return (
         <mesh position={[0, 4, 0]} castShadow>

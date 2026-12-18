@@ -21,8 +21,8 @@ if (!fs.existsSync(nsisDir)) {
   process.exit(1);
 }
 
-const sigFile = fs.readdirSync(nsisDir).find((f) => f.endsWith('-setup.exe.sig'));
-const exeFile = fs.readdirSync(nsisDir).find((f) => f.endsWith('-setup.exe'));
+const sigFile = fs.readdirSync(nsisDir).find((f) => f.includes(`_${version}_`) && f.endsWith('-setup.exe.sig'));
+const exeFile = fs.readdirSync(nsisDir).find((f) => f.includes(`_${version}_`) && f.endsWith('-setup.exe'));
 if (!sigFile || !exeFile) {
   console.error('Missing signed NSIS installer or .sig file in:', nsisDir);
   process.exit(1);

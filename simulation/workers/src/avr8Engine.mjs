@@ -97,6 +97,7 @@ export class Avr8SimulationEngine {
     this.disposed = false;
     this.lastGpio = {};
     this.lastPeripherals = {};
+    this.lastTimingContext = null;
 
     this.initHardware();
   }
@@ -105,6 +106,8 @@ export class Avr8SimulationEngine {
    * Builds a clean ATmega328P CPU + peripherals instance from `this.masterFlash`.
    */
   initHardware() {
+    this.evaluator.resetDynamicState();
+    this.ultrasonicEchoGen = new Map();
     this.progMem = new Uint16Array(this.masterFlash);
     this.cpu = new CPU(this.progMem, ATMEGA328P_SRAM_BYTES);
 
@@ -175,7 +178,7 @@ export class Avr8SimulationEngine {
       this.cpu.addClockEvent(() => this.adc.completeADCRead(result), this.adc.sampleCycles);
     };
 
-    // Per-pin cycle-accurate PWM & transition trackers
+    // Per-pin cycle-accurate PWM, pulse-width & transition trackers
     this.pinTrackers = new Map();
     for (const [pinId, cfg] of Object.entries(ARDUINO_UNO_PIN_MAP)) {
       const port = this.portsByName[cfg.port];
@@ -189,10 +192,13 @@ export class Avr8SimulationEngine {
         highCycles: 0,
         isHigh,
         transitions: 0,
+        risingCycle: isHigh ? 0 : null,
+        lastPulseCycles: 0,
+        lastPulseEndCycle: 0,
       });
     }
 
-    // Hook GPIO listeners for cycle-exact PWM duty measurement and INPUT_PULLUP sync
+    // Hook GPIO listeners for cycle-exact PWM duty, servo pulse width, ultrasonic TRIG & INPUT_PULLUP sync
     for (const portName of ['B', 'C', 'D']) {
       const port = this.portsByName[portName];
       const portPins = PINS_BY_PORT[portName];
@@ -211,6 +217,17 @@ export class Avr8SimulationEngine {
           if (newIsHigh !== tracker.isHigh) {
             tracker.transitions++;
             tracker.isHigh = newIsHigh;
+            if (newIsHigh) {
+              tracker.risingCycle = now;
+            } else {
+              if (tracker.risingCycle !== null && now >= tracker.risingCycle) {
+                const pulseCycles = now - tracker.risingCycle;
+                tracker.lastPulseCycles = pulseCycles;
+                tracker.lastPulseEndCycle = now;
+                this.handlePinFallingEdge(pinCfg.pinId, pulseCycles);
+              }
+              tracker.risingCycle = null;
+            }
           }
         }
         this.syncPortExternalInputs(portName);
@@ -219,7 +236,59 @@ export class Avr8SimulationEngine {
 
     this.syncExternalInputs();
     this.lastGpio = this.captureGpioSnapshot(0, 0);
-    this.lastPeripherals = this.evaluator.evaluatePeripherals(this.lastGpio);
+    this.lastPeripherals = this.evaluator.evaluatePeripherals(this.lastGpio, this.lastTimingContext);
+  }
+
+  /**
+   * Handles cycle-accurate falling-edge peripheral events (such as HC-SR04 TRIG >= 8 us pulse).
+   *
+   * @param {string} pinId
+   * @param {number} pulseCycles
+   */
+  handlePinFallingEdge(pinId, pulseCycles) {
+    const pulseUs = (pulseCycles / this.clockHz) * 1_000_000;
+    if (pulseUs < 8) {
+      return;
+    }
+
+    const sensors = this.evaluator.getUltrasonicSensorsForTrigPin(pinId, this.lastGpio);
+    if (sensors.length === 0) {
+      return;
+    }
+
+    // Short 10 us acoustic burst turnaround before ECHO goes HIGH so firmware can enter pulseIn()
+    const turnaroundCycles = Math.max(1, Math.round((10 * this.clockHz) / 1_000_000));
+
+    for (const sensor of sensors) {
+      if (!sensor.powered) continue;
+
+      const distanceCm = this.evaluator.getUltrasonicDistanceCm(sensor.instanceId);
+      const echoDurationUs = Math.round(distanceCm * 58);
+      const echoCycles = Math.max(1, Math.round((echoDurationUs * this.clockHz) / 1_000_000));
+      const gen = (this.ultrasonicEchoGen.get(sensor.instanceId) ?? 0) + 1;
+      this.ultrasonicEchoGen.set(sensor.instanceId, gen);
+
+      const syncEchoPins = () => {
+        for (const echoPinId of sensor.echoPinIds) {
+          const cfg = ARDUINO_UNO_PIN_MAP[echoPinId];
+          if (cfg) {
+            this.syncPortExternalInputs(cfg.port);
+          }
+        }
+      };
+
+      this.cpu.addClockEvent(() => {
+        if (this.ultrasonicEchoGen.get(sensor.instanceId) !== gen) return;
+        this.evaluator.setUltrasonicEchoActive(sensor.instanceId, true);
+        syncEchoPins();
+
+        this.cpu.addClockEvent(() => {
+          if (this.ultrasonicEchoGen.get(sensor.instanceId) !== gen) return;
+          this.evaluator.setUltrasonicEchoActive(sensor.instanceId, false);
+          syncEchoPins();
+        }, echoCycles);
+      }, turnaroundCycles);
+    }
   }
 
   /**
@@ -312,7 +381,10 @@ export class Avr8SimulationEngine {
     const applied = this.evaluator.injectInput(instanceId, inputType, value);
     if (applied) {
       this.syncExternalInputs();
-      this.lastPeripherals = this.evaluator.evaluatePeripherals(this.lastGpio);
+      this.lastPeripherals = this.evaluator.evaluatePeripherals(
+        this.lastGpio,
+        this.lastTimingContext
+      );
     }
     return applied;
   }
@@ -336,6 +408,7 @@ export class Avr8SimulationEngine {
   captureGpioSnapshot(windowStartCycle, windowEndCycle) {
     const windowCycles = Math.max(0, windowEndCycle - windowStartCycle);
     const gpio = {};
+    const timingPins = {};
 
     for (const tracker of this.pinTrackers.values()) {
       const port = this.portsByName[tracker.portName];
@@ -387,11 +460,30 @@ export class Avr8SimulationEngine {
         };
       }
 
-      // Reset accumulators for next tick window
+      timingPins[tracker.pinId] = {
+        transitions: tracker.transitions,
+        lastPulseCycles: tracker.lastPulseCycles,
+        lastPulseWidthUs:
+          tracker.lastPulseCycles > 0
+            ? roundTo((tracker.lastPulseCycles / this.clockHz) * 1_000_000, 3)
+            : 0,
+        frequencyHz:
+          windowCycles > 0 && tracker.transitions >= 2
+            ? roundTo(((tracker.transitions / 2) * this.clockHz) / windowCycles, 2)
+            : 0,
+      };
+
+      // Reset per-window accumulators for next tick window (preserve lastPulseCycles across ticks)
       tracker.highCycles = 0;
       tracker.transitions = 0;
       tracker.isHigh = pinState === PinState.High;
     }
+
+    this.lastTimingContext = {
+      clockHz: this.clockHz,
+      windowCycles,
+      pins: timingPins,
+    };
 
     return gpio;
   }
@@ -425,7 +517,7 @@ export class Avr8SimulationEngine {
 
     const endCycle = this.cpu.cycles;
     const gpio = this.captureGpioSnapshot(startCycle, endCycle);
-    const peripherals = this.evaluator.evaluatePeripherals(gpio);
+    const peripherals = this.evaluator.evaluatePeripherals(gpio, this.lastTimingContext);
     const serialTx = this.flushSerialTx();
     const simTimeUs = this.getSimTimeUs();
 

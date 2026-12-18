@@ -1,11 +1,12 @@
 {
   "name": "nextgen-electronics-studio",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "NEXTGEN Electronics Studio — Professional 3D Electronics Design, Microcontroller Programming & Simulation Desktop Application",
   "workspaces": [
     "packages/*",
     "apps/desktop",
+    "apps/mcp-server",
     "simulation/workers"
   ],
   "engines": {

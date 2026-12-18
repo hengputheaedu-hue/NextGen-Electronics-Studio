@@ -1,7 +1,7 @@
 # Project Progress — NEXTGEN Electronics Studio
 
 **Last Updated:** 2026-12-18  
-**Current Phase:** Phase 4 & Phase 5 (**MVP Gate**) Complete — Ready for Phase 6 (Extended Hardware) / Phase 7 (AI & MCP) / Signed v0.5.0 MVP Installer Release
+**Current Phase:** Phases 0–8 Complete (`v1.0.0` Release Candidate) — Signed Windows NSIS Installer + One-Click Updater Ready
 
 ---
 
@@ -10,14 +10,14 @@
 | Phase | Name | Status | Gate Notes |
 | --- | --- | --- | --- |
 | **Phase 0** | Research, Architecture, Docs & Prep | **Complete** | All 17+ docs, 6 ADRs, canonical TypeScript contract stubs, repo layout, and Git repo initialized. |
-| **Phase 1** | Desktop Foundation (Tauri 2 + SQLite) | **Complete** | Tauri 2 Windows binary + signed NSIS installer (`4.11 MiB`) + Ed25519 one-click auto-updater (`tauri-plugin-updater` + `tauri-plugin-process`, passive Windows upgrades), `rusqlite` WAL + migrations + `path_guard` + portable project CRUD + React 19 IDE shell. |
-| **Phase 2** | 3D Electronics Laboratory | **Complete** | Three.js + `@react-three/fiber` v9 + `@react-three/drei` v10 workbench with `2.54 mm` metric snapping grid, OrbitControls + Iso/Top/Front presets, realistic PBR hardware models, drag-and-drop placement, pin-to-pin Catmull-Rom 3D jumper wires, live Component Inspector, and Undo/Redo. |
-| **Phase 3** | Component Registry & 2D/3D Circuit Engine | **Complete** | `@xyflow/react` 2D Circuit Editor synchronized bidirectionally with 3D Lab, Union-Find electrical netlist resolver (breadboard rail & switch contact merging), full electrical validation rules, and `component-library/` JSON validation. |
-| **Phase 4** | Firmware IDE & Arduino CLI | **Complete** | 100% offline Monaco C/C++ Editor (Vite `?worker` + `monaco-core` chunk, zero CDN), multi-file explorer (`firmware/`), starter templates, external `arduino-cli` subprocess (`CREATE_NO_WINDOW`, 120s timeout, JSON/GCC diagnostic parsing, zero shell interpolation), and Hardware & Toolchain Manager live detection. |
-| **Phase 5** | Firmware Simulation (`avr8js` Worker — **MVP**) | **Complete** | Isolated Node.js `avr8js` ATmega328P worker over NDJSON stdio (`CPU`, `PORTB/C/D`, `Timer0/1/2`, `USART0`, `AVRADC`), Ohm's law LED+resistor/button/potentiometer peripheral models, Rust `SimulationSupervisor` with `Drop` cleanup, live 3D LED & Uno Pin 13 `L` glow bridge, Simulation Debugger GPIO/Serial UI, and **real zero-mock E2E MVP test passing** (`tests/mvp-e2e.test.mjs`: `13.64 mA` LED, `D13` HIGH/LOW, `"LED ON"`/`"LED OFF"`). |
-| **Phase 6** | Extended Hardware (ESP32, Renode, ngspice) | **Next** | Ready to begin (or proceed directly to Phase 7 AI/MCP or build signed v0.5.0 MVP installer). |
-| **Phase 7** | Optional AI Assistant & Local MCP Server | Pending | Depends on Phase 3 & 5. |
-| **Phase 8** | Quality, Security, Perf & Windows Installer | Pending | Depends on Phase 6–7. |
+| **Phase 1** | Desktop Foundation (Tauri 2 + SQLite) | **Complete** | Tauri 2 Windows app + signed NSIS installer + Ed25519 one-click auto-updater, `rusqlite` WAL + migrations + `path_guard` + portable project CRUD + React 19 IDE shell. |
+| **Phase 2** | 3D Electronics Laboratory | **Complete** | Three.js + `@react-three/fiber` v9 + `@react-three/drei` v10 workbench, `2.54 mm` snapping grid, PBR hardware assemblies, Catmull-Rom 3D jumper wires, live Inspector, and Undo/Redo. |
+| **Phase 3** | Component Registry & 2D/3D Circuit Engine | **Complete** | `@xyflow/react` 2D Circuit Editor synchronized live with 3D Lab, Union-Find netlist resolver (breadboard rail & switch bus merging), and full electrical validation engine. |
+| **Phase 4** | Firmware IDE & Arduino CLI | **Complete** | 100% offline Monaco C/C++ Editor (Vite `?worker` + `monaco-core` chunk, zero CDN), file explorer, starter templates, external `arduino-cli` subprocess (`CREATE_NO_WINDOW`, 120s timeout, JSON/GCC diagnostics), and live Hardware/Toolchain Manager. |
+| **Phase 5** | Firmware Simulation (`avr8js` Worker — **MVP**) | **Complete** | Isolated Node.js `avr8js` ATmega328P worker over NDJSON stdio, Ohm's law LED/resistor/button/potentiometer models, Rust `SimulationSupervisor`, live 3D LED & Uno Pin 13 glow bridge, and zero-mock E2E MVP test (`tests/mvp-e2e.test.mjs`). |
+| **Phase 6** | Extended Hardware & Engine Adapters | **Complete** | 5 multi-engine adapters (`avr8js`, `renode`, `qemu-esp32`, `ngspice` + MNA DC solver, `visual-only`) + SG90 Servo PWM, Piezo Buzzer, RGB LED, and HC-SR04 Ultrasonic acoustic simulation + 3D models. |
+| **Phase 7** | Optional AI Assistant & Local MCP Server | **Complete** | Standalone stdio `@nextgen/mcp-server` (7 Zod-validated tools reusing `@nextgen/*`, strict `--workspace` path guard, 0 shell tools) + Rust Windows Credential Manager keyring + optional Gemini client + diff/confirmation AI Assistant UI. |
+| **Phase 8** | Quality, Security, Perf & Windows Release | **Complete** | Bundled standalone `avr8-worker.mjs` (`96.9 KiB`) inside Tauri resources, `THIRD-PARTY-NOTICES.md`, 25/25 Rust tests, 0 Clippy warnings, 48/48 Vitest tests, zero-mock E2E test, and signed `v1.0.0` Windows NSIS installer + `latest.json`. |
 
 ---
 

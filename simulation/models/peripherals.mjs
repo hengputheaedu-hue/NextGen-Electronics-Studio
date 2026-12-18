@@ -92,6 +92,8 @@ export class CircuitPeripheralEvaluator {
     this.buttonStates = new Map();
     this.potPositions = new Map();
     this.sensorValues = new Map();
+    this.servoAngles = new Map();
+    this.ultrasonicEchoActive = new Map();
 
     for (const comp of this.circuit.components) {
       if (!comp || typeof comp.instanceId !== 'string') continue;
@@ -109,6 +111,27 @@ export class CircuitPeripheralEvaluator {
           comp.instanceId,
           Number.isFinite(rawPos) ? clamp(rawPos, 0, 1) : 0.5
         );
+      }
+      if (comp.componentId === 'actuators.servo.sg90') {
+        const def = this.componentDefs.get(comp.componentId);
+        const rawAngle = Number(
+          comp.properties?.angleDeg ?? def?.defaultProperties?.angleDeg ?? 90
+        );
+        this.servoAngles.set(
+          comp.instanceId,
+          Number.isFinite(rawAngle) ? clamp(rawAngle, 0, 180) : 90
+        );
+      }
+      if (comp.componentId === 'sensors.ultrasonic.hc_sr04') {
+        const def = this.componentDefs.get(comp.componentId);
+        const rawDist = Number(
+          comp.properties?.distanceCm ?? def?.defaultProperties?.distanceCm ?? 42
+        );
+        this.sensorValues.set(
+          comp.instanceId,
+          Number.isFinite(rawDist) ? clamp(rawDist, 2, 400) : 42
+        );
+        this.ultrasonicEchoActive.set(comp.instanceId, false);
       }
     }
 
@@ -159,11 +182,36 @@ export class CircuitPeripheralEvaluator {
         if (!Number.isFinite(numeric)) {
           return false;
         }
-        this.sensorValues.set(instanceId, numeric);
+        if (comp.componentId === 'sensors.ultrasonic.hc_sr04') {
+          this.sensorValues.set(instanceId, clamp(numeric, 2, 400));
+        } else {
+          this.sensorValues.set(instanceId, numeric);
+        }
         return true;
       }
       default:
         return false;
+    }
+  }
+
+  /**
+   * Resets dynamic peripheral state (servo angles, ultrasonic active echo) on MCU reset.
+   */
+  resetDynamicState() {
+    for (const comp of this.circuit.components) {
+      if (!comp || typeof comp.instanceId !== 'string') continue;
+      if (comp.componentId === 'actuators.servo.sg90') {
+        const def = this.componentDefs.get(comp.componentId);
+        const rawAngle = Number(
+          comp.properties?.angleDeg ?? def?.defaultProperties?.angleDeg ?? 90
+        );
+        this.servoAngles.set(
+          comp.instanceId,
+          Number.isFinite(rawAngle) ? clamp(rawAngle, 0, 180) : 90
+        );
+      } else if (comp.componentId === 'sensors.ultrasonic.hc_sr04') {
+        this.ultrasonicEchoActive.set(comp.instanceId, false);
+      }
     }
   }
 
@@ -239,7 +287,7 @@ export class CircuitPeripheralEvaluator {
         }
       }
 
-      // Ensure canonical LED / resistor / potentiometer pins
+      // Ensure canonical LED / resistor / potentiometer / Phase 6 peripheral pins
       if (comp.componentId === 'actuator.led.5mm') {
         ensurePin(comp.instanceId, 'ANODE', comp, null);
         ensurePin(comp.instanceId, 'CATHODE', comp, null);
@@ -250,11 +298,31 @@ export class CircuitPeripheralEvaluator {
         ensurePin(comp.instanceId, 'VCC', comp, null);
         ensurePin(comp.instanceId, 'WIPER', comp, null);
         ensurePin(comp.instanceId, 'GND', comp, null);
-      } else if (comp.componentId === 'mcu.arduino.uno_r3') {
+      } else if (comp.componentId === 'actuators.servo.sg90') {
+        ensurePin(comp.instanceId, 'GND', comp, null);
+        ensurePin(comp.instanceId, 'VCC', comp, null);
+        ensurePin(comp.instanceId, 'SIG', comp, null);
+      } else if (comp.componentId === 'actuator.buzzer.piezo') {
+        ensurePin(comp.instanceId, 'POS', comp, null);
+        ensurePin(comp.instanceId, 'NEG', comp, null);
+      } else if (comp.componentId === 'actuator.rgb_led.common_cathode') {
+        ensurePin(comp.instanceId, 'R', comp, null);
+        ensurePin(comp.instanceId, 'CATHODE', comp, null);
+        ensurePin(comp.instanceId, 'G', comp, null);
+        ensurePin(comp.instanceId, 'B', comp, null);
+      } else if (comp.componentId === 'sensors.ultrasonic.hc_sr04') {
+        ensurePin(comp.instanceId, 'VCC', comp, null);
+        ensurePin(comp.instanceId, 'TRIG', comp, null);
+        ensurePin(comp.instanceId, 'ECHO', comp, null);
+        ensurePin(comp.instanceId, 'GND', comp, null);
+      } else if (
+        comp.componentId === 'mcu.arduino.uno_r3' ||
+        comp.componentId === 'mcu.arduino.nano'
+      ) {
         for (const pid of Object.keys(ARDUINO_UNO_PIN_MAP)) {
           ensurePin(comp.instanceId, pid, comp, null);
         }
-        for (const pid of ['5V', '3V3', 'GND_TOP', 'GND_1', 'GND_2']) {
+        for (const pid of ['5V', '3V3', 'GND_TOP', 'GND_1', 'GND_2', 'GND']) {
           ensurePin(comp.instanceId, pid, comp, null);
         }
       }
@@ -330,6 +398,7 @@ export class CircuitPeripheralEvaluator {
           fixedPowerVoltages: [],
           mcuGpioPins: [],
           potWipers: [],
+          ultrasonicEchoSensors: [],
         };
         this.nets.set(netId, net);
       }
@@ -338,9 +407,10 @@ export class CircuitPeripheralEvaluator {
 
       const types = Array.isArray(rec.pinDef?.types) ? rec.pinDef.types : [];
       const isMcu = rec.componentId.startsWith('mcu.');
+      const isPowerSource = isMcu || rec.componentId.startsWith('power.');
       const isGroundPin =
-        types.includes('ground') ||
-        (isMcu && DEFAULT_GROUND_PIN_IDS.has(rec.pinId));
+        isPowerSource &&
+        (types.includes('ground') || DEFAULT_GROUND_PIN_IDS.has(rec.pinId));
       if (isGroundPin) {
         net.hasGround = true;
       }
@@ -369,6 +439,10 @@ export class CircuitPeripheralEvaluator {
 
       if (rec.componentId === 'passive.potentiometer.10k' && rec.pinId === 'WIPER') {
         net.potWipers.push(rec.instanceId);
+      }
+
+      if (rec.componentId === 'sensors.ultrasonic.hc_sr04' && rec.pinId === 'ECHO') {
+        net.ultrasonicEchoSensors.push(rec.instanceId);
       }
     }
 
@@ -561,6 +635,15 @@ export class CircuitPeripheralEvaluator {
       return 1;
     }
 
+    // 1b. Active push-pull sensor outputs (e.g. HC-SR04 ECHO pin)
+    if (startNet.ultrasonicEchoSensors && startNet.ultrasonicEchoSensors.length > 0) {
+      for (const sensorId of startNet.ultrasonicEchoSensors) {
+        if (this.isComponentPowered(sensorId, gpioState)) {
+          return this.ultrasonicEchoActive.get(sensorId) === true ? 1 : 0;
+        }
+      }
+    }
+
     // 2. Resistive pull-up / pull-down / voltage divider search
     const distances = this.computeResistiveDistances(
       startNetId,
@@ -700,6 +783,214 @@ export class CircuitPeripheralEvaluator {
   }
 
   /**
+   * Returns true if a 5V active peripheral (e.g. SG90 Servo, HC-SR04) has valid
+   * VCC and GND power rail connections (VCC - GND >= 4.0V).
+   *
+   * @param {string} instanceId
+   * @param {Record<string, any>} [gpioState]
+   * @returns {boolean}
+   */
+  isComponentPowered(instanceId, gpioState = null) {
+    const vccNet = this.pinToNet.get(pinKey(instanceId, 'VCC'));
+    const gndNet = this.pinToNet.get(pinKey(instanceId, 'GND'));
+    const vVcc = this.resolveNetDirectVoltage(vccNet, gpioState);
+    const vGnd = this.resolveNetDirectVoltage(gndNet, gpioState);
+    return vVcc !== null && vGnd !== null && vVcc - vGnd >= 4.0;
+  }
+
+  /**
+   * Finds MCU GPIO pins electrically connected to `instanceId::pinId`
+   * (either directly on the same net or through series resistors).
+   *
+   * @param {string} instanceId
+   * @param {string} pinId
+   * @returns {Array<{ instanceId: string, pinId: string, port: string, bit: number, resistance: number }>}
+   */
+  findConnectedMcuPins(instanceId, pinId) {
+    const netId = this.pinToNet.get(pinKey(instanceId, pinId));
+    if (!netId) return [];
+    const net = this.nets.get(netId);
+    if (!net) return [];
+
+    if (net.mcuGpioPins.length > 0) {
+      return net.mcuGpioPins.map((p) => ({ ...p, resistance: 0 }));
+    }
+
+    const distances = this.computeResistiveDistances(
+      netId,
+      null,
+      (n) => n.hasGround || n.fixedPowerVoltages.length > 0 || n.mcuGpioPins.length > 0
+    );
+    const found = [];
+    for (const [candidateNetId, r] of distances.entries()) {
+      if (candidateNetId === netId) continue;
+      const candidateNet = this.nets.get(candidateNetId);
+      if (!candidateNet || candidateNet.mcuGpioPins.length === 0) continue;
+      for (const p of candidateNet.mcuGpioPins) {
+        found.push({ ...p, resistance: r });
+      }
+    }
+    return found;
+  }
+
+  /**
+   * Returns current clamped distance in cm (2..400) for an HC-SR04 instance.
+   *
+   * @param {string} instanceId
+   * @returns {number}
+   */
+  getUltrasonicDistanceCm(instanceId) {
+    const comp = this.componentsById.get(instanceId);
+    const def = comp ? this.componentDefs.get(comp.componentId) : null;
+    const raw =
+      this.sensorValues.get(instanceId) ??
+      comp?.properties?.distanceCm ??
+      def?.defaultProperties?.distanceCm ??
+      42;
+    const num = Number(raw);
+    return Number.isFinite(num) ? clamp(num, 2, 400) : 42;
+  }
+
+  /**
+   * Updates the active ECHO pulse state for an HC-SR04 instance.
+   *
+   * @param {string} instanceId
+   * @param {boolean} active
+   */
+  setUltrasonicEchoActive(instanceId, active) {
+    this.ultrasonicEchoActive.set(instanceId, Boolean(active));
+  }
+
+  /**
+   * Returns all HC-SR04 ultrasonic sensors whose TRIG pin is connected to MCU `pinId`.
+   *
+   * @param {string} pinId
+   * @param {Record<string, any>} [gpioState]
+   * @returns {Array<{ instanceId: string, powered: boolean, echoPinIds: string[] }>}
+   */
+  getUltrasonicSensorsForTrigPin(pinId, gpioState = null) {
+    const matches = [];
+    for (const comp of this.circuit.components) {
+      if (comp?.componentId !== 'sensors.ultrasonic.hc_sr04') continue;
+      const trigPins = this.findConnectedMcuPins(comp.instanceId, 'TRIG');
+      if (!trigPins.some((p) => p.pinId === pinId)) continue;
+      const echoPins = this.findConnectedMcuPins(comp.instanceId, 'ECHO').map((p) => p.pinId);
+      matches.push({
+        instanceId: comp.instanceId,
+        powered: this.isComponentPowered(comp.instanceId, gpioState),
+        echoPinIds: echoPins,
+      });
+    }
+    return matches;
+  }
+
+  /**
+   * Shared Ohm's law forward-biased diode channel solver used by single LEDs and RGB LEDs.
+   *
+   * @param {string | undefined} anodeNetId
+   * @param {string | undefined} cathodeNetId
+   * @param {number} forwardVoltage
+   * @param {Record<string, any>} gpioState
+   * @returns {{ sourceVoltage: number, totalResistanceOhms: number, currentMa: number }}
+   */
+  evaluateDiodeChannel(anodeNetId, cathodeNetId, forwardVoltage, gpioState) {
+    if (!anodeNetId || !cathodeNetId || anodeNetId === cathodeNetId) {
+      return {
+        sourceVoltage: 0,
+        totalResistanceOhms: 0,
+        currentMa: 0,
+      };
+    }
+
+    const isFixedTerminal = (net) => {
+      if (net.hasGround || net.fixedPowerVoltages.length > 0) return true;
+      for (const pin of net.mcuGpioPins) {
+        if (gpioState?.[pin.pinId]?.direction === 'output') return true;
+      }
+      return false;
+    };
+
+    const anodeDistances = this.computeResistiveDistances(
+      anodeNetId,
+      new Set([cathodeNetId]),
+      isFixedTerminal
+    );
+
+    const sources = [];
+    for (const [netId, r] of anodeDistances.entries()) {
+      const net = this.nets.get(netId);
+      if (!net) continue;
+
+      if (net.fixedPowerVoltages.length > 0) {
+        sources.push({ voltage: Math.max(...net.fixedPowerVoltages), resistance: r });
+      }
+      for (const pin of net.mcuGpioPins) {
+        const st = gpioState?.[pin.pinId];
+        if (st && st.direction === 'output') {
+          sources.push({ voltage: this.effectiveGpioVoltage(st), resistance: r });
+        }
+      }
+    }
+
+    const cathodeDistances = this.computeResistiveDistances(
+      cathodeNetId,
+      new Set([anodeNetId]),
+      isFixedTerminal
+    );
+
+    const sinks = [];
+    for (const [netId, r] of cathodeDistances.entries()) {
+      const net = this.nets.get(netId);
+      if (!net) continue;
+
+      if (net.hasGround) {
+        sinks.push({ voltage: 0, resistance: r });
+      }
+      for (const pin of net.mcuGpioPins) {
+        const st = gpioState?.[pin.pinId];
+        if (st && st.direction === 'output') {
+          sinks.push({ voltage: this.effectiveGpioVoltage(st), resistance: r });
+        }
+      }
+    }
+
+    let bestSourceVoltage = 0;
+    let bestTotalResistance = 0;
+    let bestCurrentMa = 0;
+    let foundCircuitPath = false;
+
+    for (const src of sources) {
+      for (const snk of sinks) {
+        const effectiveV = Math.max(0, src.voltage - snk.voltage);
+        const totalR = src.resistance + snk.resistance;
+        const currentMa =
+          totalR > 0
+            ? Math.max(0, ((effectiveV - forwardVoltage) / totalR) * 1000)
+            : effectiveV > forwardVoltage
+              ? 999
+              : 0;
+
+        if (
+          !foundCircuitPath ||
+          currentMa > bestCurrentMa ||
+          (currentMa === bestCurrentMa && effectiveV > bestSourceVoltage)
+        ) {
+          foundCircuitPath = true;
+          bestSourceVoltage = effectiveV;
+          bestTotalResistance = totalR;
+          bestCurrentMa = currentMa;
+        }
+      }
+    }
+
+    return {
+      sourceVoltage: bestSourceVoltage,
+      totalResistanceOhms: bestTotalResistance,
+      currentMa: bestCurrentMa,
+    };
+  }
+
+  /**
    * Evaluates Ohm's law LED model for a single `actuator.led.5mm` instance.
    *
    * @param {any} comp
@@ -724,114 +1015,21 @@ export class CircuitPeripheralEvaluator {
     const anodeNetId = this.pinToNet.get(pinKey(comp.instanceId, 'ANODE'));
     const cathodeNetId = this.pinToNet.get(pinKey(comp.instanceId, 'CATHODE'));
 
-    if (!anodeNetId || !cathodeNetId || anodeNetId === cathodeNetId) {
-      return {
-        state: {
-          lit: false,
-          brightness: 0,
-          currentMa: 0,
-          sourceVoltage: 0,
-          forwardVoltage,
-          totalResistanceOhms: 0,
-          overCurrent: false,
-          color,
-        },
-      };
-    }
+    const ch = this.evaluateDiodeChannel(anodeNetId, cathodeNetId, forwardVoltage, gpioState);
 
-    const isFixedTerminal = (net) => {
-      if (net.hasGround || net.fixedPowerVoltages.length > 0) return true;
-      for (const pin of net.mcuGpioPins) {
-        if (gpioState?.[pin.pinId]?.direction === 'output') return true;
-      }
-      return false;
-    };
-
-    // Trace ANODE -> voltage source (blocking cathodeNetId to prevent parallel-resistor feedback)
-    const anodeDistances = this.computeResistiveDistances(
-      anodeNetId,
-      new Set([cathodeNetId]),
-      isFixedTerminal
-    );
-
-    const sources = [];
-    for (const [netId, r] of anodeDistances.entries()) {
-      const net = this.nets.get(netId);
-      if (!net) continue;
-
-      if (net.fixedPowerVoltages.length > 0) {
-        sources.push({ voltage: Math.max(...net.fixedPowerVoltages), resistance: r });
-      }
-      for (const pin of net.mcuGpioPins) {
-        const st = gpioState?.[pin.pinId];
-        if (st && st.direction === 'output') {
-          sources.push({ voltage: this.effectiveGpioVoltage(st), resistance: r });
-        }
-      }
-    }
-
-    // Trace CATHODE -> GND (or active-low output MCU pin), blocking anodeNetId
-    const cathodeDistances = this.computeResistiveDistances(
-      cathodeNetId,
-      new Set([anodeNetId]),
-      isFixedTerminal
-    );
-
-    const sinks = [];
-    for (const [netId, r] of cathodeDistances.entries()) {
-      const net = this.nets.get(netId);
-      if (!net) continue;
-
-      if (net.hasGround) {
-        sinks.push({ voltage: 0, resistance: r });
-      }
-      for (const pin of net.mcuGpioPins) {
-        const st = gpioState?.[pin.pinId];
-        if (st && st.direction === 'output') {
-          sinks.push({ voltage: this.effectiveGpioVoltage(st), resistance: r });
-        }
-      }
-    }
-
-    // Pick the driving (source, sink) path yielding the highest forward current
-    let bestSourceVoltage = 0;
-    let bestTotalResistance = 0;
-    let bestCurrentMa = 0;
-    let foundCircuitPath = false;
-
-    for (const src of sources) {
-      for (const snk of sinks) {
-        const effectiveV = Math.max(0, src.voltage - snk.voltage);
-        const totalR = src.resistance + snk.resistance;
-        const currentMa =
-          totalR > 0
-            ? Math.max(0, ((effectiveV - forwardVoltage) / totalR) * 1000)
-            : effectiveV > forwardVoltage
-              ? 999
-              : 0;
-
-        if (!foundCircuitPath || currentMa > bestCurrentMa || (currentMa === bestCurrentMa && effectiveV > bestSourceVoltage)) {
-          foundCircuitPath = true;
-          bestSourceVoltage = effectiveV;
-          bestTotalResistance = totalR;
-          bestCurrentMa = currentMa;
-        }
-      }
-    }
-
-    const lit = bestCurrentMa >= 0.5;
-    const brightness = roundTo(Math.min(1, bestCurrentMa / 15), 4);
-    const overCurrent = bestCurrentMa > maxCurrentMa;
+    const lit = ch.currentMa >= 0.5;
+    const brightness = roundTo(Math.min(1, ch.currentMa / 15), 4);
+    const overCurrent = ch.currentMa > maxCurrentMa;
 
     const warnings = [];
     if (overCurrent) {
-      if (bestTotalResistance <= 0) {
+      if (ch.totalResistanceOhms <= 0) {
         warnings.push(
-          `${comp.label} over-current (${roundTo(bestCurrentMa, 1)} mA > ${maxCurrentMa} mA max): no series current-limiting resistor detected.`
+          `${comp.label} over-current (${roundTo(ch.currentMa, 1)} mA > ${maxCurrentMa} mA max): no series current-limiting resistor detected.`
         );
       } else {
         warnings.push(
-          `${comp.label} over-current (${roundTo(bestCurrentMa, 1)} mA > ${maxCurrentMa} mA max) with ${bestTotalResistance} Ω series resistance.`
+          `${comp.label} over-current (${roundTo(ch.currentMa, 1)} mA > ${maxCurrentMa} mA max) with ${ch.totalResistanceOhms} Ω series resistance.`
         );
       }
     }
@@ -840,10 +1038,10 @@ export class CircuitPeripheralEvaluator {
       state: {
         lit,
         brightness,
-        currentMa: roundTo(bestCurrentMa, 2),
-        sourceVoltage: roundTo(bestSourceVoltage, 3),
+        currentMa: roundTo(ch.currentMa, 2),
+        sourceVoltage: roundTo(ch.sourceVoltage, 3),
         forwardVoltage,
-        totalResistanceOhms: bestTotalResistance,
+        totalResistanceOhms: ch.totalResistanceOhms,
         overCurrent,
         color,
       },
@@ -855,13 +1053,220 @@ export class CircuitPeripheralEvaluator {
   }
 
   /**
+   * Evaluates 3-channel independent Ohm's law RGB LED (`actuator.rgb_led.common_cathode`).
+   * Forward voltages: R = 2.0V, G = 3.0V, B = 3.2V to shared CATHODE -> GND.
+   *
+   * @param {any} comp
+   * @param {Record<string, any>} gpioState
+   */
+  evaluateRgbLed(comp, gpioState) {
+    const def = this.componentDefs.get(comp.componentId);
+    const maxCurrentMa = Number(
+      comp.properties?.maxCurrentMa ??
+        def?.defaultProperties?.maxCurrentMa ??
+        def?.electrical?.maxCurrentMa ??
+        20
+    );
+
+    const cathodeNetId = this.pinToNet.get(pinKey(comp.instanceId, 'CATHODE'));
+    const channels = [
+      { pin: 'R', vf: 2.0 },
+      { pin: 'G', vf: 3.0 },
+      { pin: 'B', vf: 3.2 },
+    ];
+
+    const results = {};
+    const warnings = [];
+    let anyOverCurrent = false;
+
+    for (const cfg of channels) {
+      const anodeNetId = this.pinToNet.get(pinKey(comp.instanceId, cfg.pin));
+      const ch = this.evaluateDiodeChannel(anodeNetId, cathodeNetId, cfg.vf, gpioState);
+      results[cfg.pin] = ch;
+      if (ch.currentMa > maxCurrentMa) {
+        anyOverCurrent = true;
+        if (ch.totalResistanceOhms <= 0) {
+          warnings.push(
+            `${comp.label} channel ${cfg.pin} over-current (${roundTo(ch.currentMa, 1)} mA > ${maxCurrentMa} mA max): no series current-limiting resistor detected.`
+          );
+        } else {
+          warnings.push(
+            `${comp.label} channel ${cfg.pin} over-current (${roundTo(ch.currentMa, 1)} mA > ${maxCurrentMa} mA max) with ${ch.totalResistanceOhms} Ω series resistance.`
+          );
+        }
+      }
+    }
+
+    const r = roundTo(Math.min(1, results.R.currentMa / 15), 4);
+    const g = roundTo(Math.min(1, results.G.currentMa / 15), 4);
+    const b = roundTo(Math.min(1, results.B.currentMa / 15), 4);
+    const lit =
+      results.R.currentMa >= 0.5 || results.G.currentMa >= 0.5 || results.B.currentMa >= 0.5;
+
+    const frame = {
+      state: {
+        r,
+        g,
+        b,
+        lit,
+        currentMaR: roundTo(results.R.currentMa, 2),
+        currentMaG: roundTo(results.G.currentMa, 2),
+        currentMaB: roundTo(results.B.currentMa, 2),
+        overCurrent: anyOverCurrent,
+      },
+    };
+    if (warnings.length > 0) {
+      frame.warnings = warnings;
+    }
+    return frame;
+  }
+
+  /**
+   * Evaluates SG90 Servo Motor (`actuators.servo.sg90`) from cycle-exact SIG pulse width.
+   * Maps 1000..2000 us (clamped 500..2500 us) -> angleDeg (0..180 deg).
+   *
+   * @param {any} comp
+   * @param {Record<string, any>} gpioState
+   * @param {any} timingContext
+   */
+  evaluateServo(comp, gpioState, timingContext) {
+    const def = this.componentDefs.get(comp.componentId);
+    const defaultAngle = Number(
+      comp.properties?.angleDeg ?? def?.defaultProperties?.angleDeg ?? 90
+    );
+    const powered = this.isComponentPowered(comp.instanceId, gpioState);
+    const sigPins = this.findConnectedMcuPins(comp.instanceId, 'SIG');
+
+    let pulseWidthUs = 0;
+    let angleDeg = this.servoAngles.get(comp.instanceId) ?? clamp(defaultAngle, 0, 180);
+
+    if (powered && sigPins.length > 0 && timingContext?.pins) {
+      for (const pin of sigPins) {
+        const pinTiming = timingContext.pins[pin.pinId];
+        const rawPulseUs = Number(pinTiming?.lastPulseWidthUs ?? 0);
+        if (rawPulseUs > 0) {
+          pulseWidthUs = roundTo(clamp(rawPulseUs, 500, 2500), 2);
+          angleDeg = roundTo(clamp(((pulseWidthUs - 1000) / 1000) * 180, 0, 180), 2);
+          this.servoAngles.set(comp.instanceId, angleDeg);
+          break;
+        }
+      }
+    }
+
+    return {
+      state: {
+        angleDeg: roundTo(angleDeg, 2),
+        pulseWidthUs,
+        powered,
+      },
+    };
+  }
+
+  /**
+   * Evaluates Piezo Buzzer (`actuator.buzzer.piezo`) toggle frequency from pin
+   * transitions over the completed tick window.
+   *
+   * @param {any} comp
+   * @param {Record<string, any>} gpioState
+   * @param {any} timingContext
+   */
+  evaluateBuzzer(comp, gpioState, timingContext) {
+    const posNetId = this.pinToNet.get(pinKey(comp.instanceId, 'POS'));
+    const negNetId = this.pinToNet.get(pinKey(comp.instanceId, 'NEG'));
+
+    if (!posNetId || !negNetId || posNetId === negNetId) {
+      return {
+        state: {
+          active: false,
+          frequencyHz: 0,
+        },
+      };
+    }
+
+    const posMcuPins = this.findConnectedMcuPins(comp.instanceId, 'POS');
+    const negMcuPins = this.findConnectedMcuPins(comp.instanceId, 'NEG');
+
+    const hasReturnPath = (netId) => {
+      const distances = this.computeResistiveDistances(
+        netId,
+        null,
+        (n) => n.hasGround || n.fixedPowerVoltages.length > 0 || n.mcuGpioPins.length > 0
+      );
+      for (const candidateNetId of distances.keys()) {
+        const net = this.nets.get(candidateNetId);
+        if (!net) continue;
+        if (net.hasGround || net.fixedPowerVoltages.length > 0) return true;
+        if (net.mcuGpioPins.some((p) => gpioState?.[p.pinId]?.direction === 'output')) return true;
+      }
+      return false;
+    };
+
+    const extractPinFreq = (pinList) => {
+      if (!timingContext?.pins) return 0;
+      let maxFreq = 0;
+      for (const pin of pinList) {
+        const pinTiming = timingContext.pins[pin.pinId];
+        if (!pinTiming) continue;
+        let freq = 0;
+        if (typeof pinTiming.frequencyHz === 'number' && Number.isFinite(pinTiming.frequencyHz)) {
+          freq = pinTiming.frequencyHz;
+        } else if (
+          typeof pinTiming.transitions === 'number' &&
+          pinTiming.transitions >= 2 &&
+          timingContext.windowCycles > 0 &&
+          timingContext.clockHz > 0
+        ) {
+          freq = ((pinTiming.transitions / 2) * timingContext.clockHz) / timingContext.windowCycles;
+        }
+        if (freq > maxFreq) {
+          maxFreq = freq;
+        }
+      }
+      return maxFreq;
+    };
+
+    let frequencyHz = 0;
+    if (posMcuPins.length > 0 && hasReturnPath(negNetId)) {
+      frequencyHz = Math.max(frequencyHz, extractPinFreq(posMcuPins));
+    }
+    if (negMcuPins.length > 0 && hasReturnPath(posNetId)) {
+      frequencyHz = Math.max(frequencyHz, extractPinFreq(negMcuPins));
+    }
+
+    frequencyHz = roundTo(frequencyHz, 2);
+    return {
+      state: {
+        active: frequencyHz >= 20,
+        frequencyHz,
+      },
+    };
+  }
+
+  /**
+   * Evaluates HC-SR04 Ultrasonic Distance Sensor (`sensors.ultrasonic.hc_sr04`).
+   *
+   * @param {any} comp
+   */
+  evaluateUltrasonic(comp) {
+    const distanceCm = roundTo(this.getUltrasonicDistanceCm(comp.instanceId), 2);
+    const echoActive = this.ultrasonicEchoActive.get(comp.instanceId) === true;
+    return {
+      state: {
+        distanceCm,
+        echoActive,
+      },
+    };
+  }
+
+  /**
    * Evaluates all simulatable peripheral instances in the circuit against the
-   * current MCU GPIO snapshot.
+   * current MCU GPIO snapshot and cycle-level pin timing telemetry.
    *
    * @param {Record<string, { direction: 'input' | 'output', level: 0 | 1, pwmDuty?: number, voltage: number }>} gpioState
+   * @param {{ clockHz?: number, windowCycles?: number, pins?: Record<string, { transitions?: number, lastPulseWidthUs?: number, frequencyHz?: number }> } | null} [timingContext]
    * @returns {Record<string, { state: Record<string, number | boolean | string>, warnings?: string[] }>}
    */
-  evaluatePeripherals(gpioState = {}) {
+  evaluatePeripherals(gpioState = {}, timingContext = null) {
     const peripherals = {};
 
     for (const comp of this.circuit.components) {
@@ -870,6 +1275,22 @@ export class CircuitPeripheralEvaluator {
       switch (comp.componentId) {
         case 'actuator.led.5mm': {
           peripherals[comp.instanceId] = this.evaluateLed(comp, gpioState);
+          break;
+        }
+        case 'actuator.rgb_led.common_cathode': {
+          peripherals[comp.instanceId] = this.evaluateRgbLed(comp, gpioState);
+          break;
+        }
+        case 'actuators.servo.sg90': {
+          peripherals[comp.instanceId] = this.evaluateServo(comp, gpioState, timingContext);
+          break;
+        }
+        case 'actuator.buzzer.piezo': {
+          peripherals[comp.instanceId] = this.evaluateBuzzer(comp, gpioState, timingContext);
+          break;
+        }
+        case 'sensors.ultrasonic.hc_sr04': {
+          peripherals[comp.instanceId] = this.evaluateUltrasonic(comp);
           break;
         }
         case 'passive.pushbutton.tactile': {

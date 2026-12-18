@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod commands;
 pub mod db;
 pub mod error;
@@ -70,6 +71,10 @@ pub fn run() {
             commands::simulation_serial_rx,
             commands::simulation_inject_input,
             commands::stop_simulation,
+            commands::get_ai_status,
+            commands::set_ai_api_key,
+            commands::delete_ai_api_key,
+            commands::request_ai_assistance,
         ])
         .run(tauri::generate_context!())
         .expect("error while running NEXTGEN Electronics Studio");

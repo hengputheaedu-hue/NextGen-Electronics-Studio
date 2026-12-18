@@ -1,8 +1,10 @@
+use crate::ai::{self, AiAssistRequest, AiAssistResponse, AiKeyStatus};
 use crate::db::{DatabaseManager, ProjectRecord};
 use crate::error::StudioResult;
 use crate::project::{
     CreateProjectRequest, LoadedProjectWorkspace, ProjectService, SaveProjectRequest, APP_VERSION,
 };
+use crate::security::keyring_store;
 use crate::simulation::{SimulationSupervisor, StartSimulationRequest};
 use crate::toolchain::{
     self, CompileRequest, CompileResult, FirmwareFileEntry, ToolchainStatus,
@@ -189,4 +191,24 @@ pub fn simulation_inject_input(
 #[tauri::command]
 pub fn stop_simulation(state: State<'_, AppState>) -> StudioResult<()> {
     state.sim.stop()
+}
+
+#[tauri::command]
+pub fn get_ai_status() -> StudioResult<AiKeyStatus> {
+    ai::get_ai_status()
+}
+
+#[tauri::command]
+pub fn set_ai_api_key(api_key: String) -> StudioResult<()> {
+    keyring_store::set_gemini_api_key(&api_key)
+}
+
+#[tauri::command]
+pub fn delete_ai_api_key() -> StudioResult<()> {
+    keyring_store::delete_gemini_api_key()
+}
+
+#[tauri::command]
+pub async fn request_ai_assistance(request: AiAssistRequest) -> StudioResult<AiAssistResponse> {
+    ai::request_gemini_assistance(request).await
 }

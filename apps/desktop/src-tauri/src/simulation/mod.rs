@@ -381,6 +381,8 @@ pub fn resolve_worker_script_path() -> StudioResult<PathBuf> {
     }
 
     let relative_candidates = [
+        Path::new("resources").join("avr8-worker.mjs"),
+        PathBuf::from("avr8-worker.mjs"),
         Path::new("simulation").join("workers").join("src").join("index.mjs"),
         Path::new("resources")
             .join("simulation")

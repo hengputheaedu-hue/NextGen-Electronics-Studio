@@ -91,6 +91,33 @@ export interface SimDiagnosticPayload {
   message: string;
 }
 
+export interface AiKeyStatus {
+  configured: boolean;
+  provider: string;
+  model: string;
+  storageBackend: string;
+}
+
+export interface AiAssistRequest {
+  taskKind: string;
+  userPrompt: string;
+  projectJson: unknown;
+  circuitJson: unknown;
+  firmwareCode: string;
+  validationIssues: unknown[];
+  compilerOutput: string;
+  model?: string;
+  userConsentedNetwork: boolean;
+}
+
+export interface AiAssistResponse {
+  explanation: string;
+  proposedFirmwareCode?: string | null;
+  suggestedActions: string[];
+  modelUsed: string;
+  requiresUserConfirmation: boolean;
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
@@ -260,5 +287,30 @@ export const studioApi = {
     return () => {
       unlisteners.forEach((fn) => fn());
     };
+  },
+
+  // Phase 7: Optional Windows Credential Manager Keyring + Gemini Assistant
+  async getAiStatus(): Promise<AiKeyStatus> {
+    if (!isTauriRuntime()) {
+      return {
+        configured: false,
+        provider: 'google-gemini',
+        model: 'gemini-2.5-flash',
+        storageBackend: 'Windows Credential Manager',
+      };
+    }
+    return callCommand<AiKeyStatus>('get_ai_status');
+  },
+
+  async setAiApiKey(apiKey: string): Promise<void> {
+    return callCommand<void>('set_ai_api_key', { apiKey });
+  },
+
+  async deleteAiApiKey(): Promise<void> {
+    return callCommand<void>('delete_ai_api_key');
+  },
+
+  async requestAiAssistance(request: AiAssistRequest): Promise<AiAssistResponse> {
+    return callCommand<AiAssistResponse>('request_ai_assistance', { request });
   },
 };

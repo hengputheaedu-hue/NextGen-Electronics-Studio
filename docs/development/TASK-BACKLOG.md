@@ -49,18 +49,18 @@ Tracks concrete engineering work items organized by phase, owner role, and depen
 - [x] `P5-05` [3D/Frontend] Wire live 3D visual bridge (LED illumination, Uno Pin 13 `L` LED, button/potentiometer), GPIO Inspector, Simulation Debugger view, and explicit Visual vs. Firmware mode badge.
 - [x] `P5-06` [QA] Execute real zero-mock end-to-end MVP test (`tests/mvp-e2e.test.mjs`) verifying real GPIO-controlled LED + real serial output + lifecycle controls.
 
-## Phase 6: Extended Hardware & Additional Engines
-- [ ] `P6-01` [Sim] Add Arduino Nano & Arduino Mega 2560 support (`avr8js`), plus PWM Servo & HC-SR04 Ultrasonic peripheral models.
-- [ ] `P6-02` [Sim] Implement `QemuEsp32Adapter` (external GPLv2 process) + ESP32 DevKit toolchain integration.
-- [ ] `P6-03` [Sim] Implement `RenodeAdapter` (MIT external process) for Raspberry Pi Pico (RP2040) and STM32.
-- [ ] `P6-04` [Sim] Implement `NgspiceAdapter` (BSD external process) for analog subcircuits + expand sensors/displays (LCD 16x2, OLED SSD1306, DHT22).
+## Phase 6: Extended Hardware & Additional Engines *(Complete)*
+- [x] `P6-01` [Sim] Add Arduino Nano/Mega adapter declarations + SG90 Servo PWM, Piezo Buzzer, RGB LED, and HC-SR04 Ultrasonic acoustic peripheral models + 3D assemblies.
+- [x] `P6-02` [Sim] Implement `QemuEsp32Adapter` (external GPLv2 process) with strict argv builder and honest binary detection.
+- [x] `P6-03` [Sim] Implement `RenodeAdapter` (MIT external process) with `.resc` generation for Raspberry Pi Pico (RP2040) and STM32.
+- [x] `P6-04` [Sim] Implement `NgspiceAdapter` (BSD external process) + SPICE netlist generator + pure-JS MNA DC resistive solver.
 
-## Phase 7: Optional AI Assistant & Local MCP Server
-- [ ] `P7-01` [AI/MCP] Build `apps/mcp-server` over local stdio with initial 7 validated tools (`list_boards` through `generate_code`) and path/write guards.
-- [ ] `P7-02` [Desktop/Rust] Integrate Windows Credential Manager (`keyring`) for optional Gemini API key storage.
-- [ ] `P7-03` [AI/MCP] Implement optional Gemini assistant (`@google/genai`) with circuit/code diff preview, validation check, and mandatory user confirmation.
+## Phase 7: Optional AI Assistant & Local MCP Server *(Complete)*
+- [x] `P7-01` [AI/MCP] Build `apps/mcp-server` over local stdio with all 7 Zod-validated tools (`list_boards` through `generate_code`) reusing `@nextgen/*` with strict path/write guards.
+- [x] `P7-02` [Desktop/Rust] Integrate Windows Credential Manager (`keyring`) for optional Gemini API key storage (never exposed to WebView).
+- [x] `P7-03` [AI/MCP] Implement optional Gemini assistant (`ai/mod.rs` + `AiAssistantWorkspace.tsx`) with side-by-side/unified diff preview, network consent, and mandatory user confirmation.
 
-## Phase 8: Quality, Security, Performance & Release
-- [ ] `P8-01` [QA/3D] Profile 3D rendering, worker memory/CPU, and large circuit responsiveness on mid-range Windows hardware.
-- [ ] `P8-02` [Security] Complete security & license compliance audit (including third-party notices).
-- [ ] `P8-03` [Desktop/Rust] Configure NSIS (`.exe`) and MSI (`.msi`) Windows installer branding, icons, and clean-install verification.
+## Phase 8: Quality, Security, Performance & Release *(Complete)*
+- [x] `P8-01` [QA/3D] Bundle standalone `avr8-worker.mjs` (`96.9 KiB`), chunk `three-vendor` + `monaco-core`, verify 48/48 Vitest + 25/25 Rust + zero-mock E2E MVP tests.
+- [x] `P8-02` [Security] Add `THIRD-PARTY-NOTICES.md`, verify `cargo clippy --all-targets -- -D warnings` (0 warnings), keyring secret isolation, and path confinement.
+- [x] `P8-03` [Desktop/Rust] Build signed `v1.0.0` Windows NSIS installer (`-setup.exe`), Ed25519 `.sig`, and `latest.json` updater manifest.

@@ -1,10 +1,13 @@
+import { useEffect, useState } from 'react';
 import {
   MVP_COMPONENT_CATALOG,
   SUPPORTED_BOARD_PRESETS,
 } from '@nextgen/component-schema';
 import { CapabilityBadge } from '../../components/CapabilityBadge';
 import { useStudioStore } from '../../stores/useStudioStore';
-import { HelpCircle, Layers, Sparkles, Wrench } from 'lucide-react';
+import { studioApi, type AiAssistResponse, type AiKeyStatus } from '../../services/studioApi';
+import { AiAssistantWorkspace } from '../ai/AiAssistantWorkspace';
+import { HelpCircle, Layers, Wrench } from 'lucide-react';
 
 export function ComponentLibraryView() {
   return (
@@ -132,23 +135,102 @@ export function HardwareManagerView() {
 }
 
 export function AiAssistantView() {
+  const {
+    activeWorkspace,
+    validationIssues,
+    buildOutput,
+    isNativeRuntime,
+    updateFirmwareEntryContent,
+    appendLog,
+  } = useStudioStore();
+
+  const [keyStatus, setKeyStatus] = useState<AiKeyStatus | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [lastResponse, setLastResponse] = useState<AiAssistResponse | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    void studioApi.getAiStatus().then(setKeyStatus).catch(() => {});
+  }, []);
+
+  const handleSaveKey = async (apiKey: string) => {
+    setErrorMessage(null);
+    try {
+      await studioApi.setAiApiKey(apiKey);
+      const status = await studioApi.getAiStatus();
+      setKeyStatus(status);
+      appendLog('info', 'AI', 'Saved optional Gemini API key to Windows Credential Manager.');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleDeleteKey = async () => {
+    setErrorMessage(null);
+    try {
+      await studioApi.deleteAiApiKey();
+      const status = await studioApi.getAiStatus();
+      setKeyStatus(status);
+      appendLog('info', 'AI', 'Removed Gemini API key from Windows Credential Manager.');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleAskAi = async (
+    taskKind: string,
+    prompt: string,
+    model: string,
+    consented: boolean
+  ) => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const response = await studioApi.requestAiAssistance({
+        taskKind,
+        userPrompt: prompt,
+        projectJson: activeWorkspace?.project ?? {},
+        circuitJson: activeWorkspace?.circuit ?? {},
+        firmwareCode: activeWorkspace?.firmwareEntryContent ?? '',
+        validationIssues,
+        compilerOutput: buildOutput,
+        model,
+        userConsentedNetwork: consented,
+      });
+      setLastResponse(response);
+      appendLog('info', 'AI', `Received proposal from ${response.modelUsed} (awaiting user review).`);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="flex items-center gap-2 text-lg font-bold">
-        <Sparkles className="h-5 w-5 text-cyan-500" />
-        Optional AI Assistant (Gemini + MCP)
-      </h1>
-      <div className="rounded-lg border border-slate-300 bg-white p-5 text-xs space-y-2 dark:border-slate-800 dark:bg-slate-900">
-        <div className="font-semibold text-emerald-600 dark:text-emerald-400">
-          Offline-First Mode Active — Zero AI Credentials Required
-        </div>
-        <p className="text-slate-600 dark:text-slate-300">
-          Core 3D design, circuit validation, local compilation, and firmware simulation operate completely offline without an AI key.
-        </p>
-        <p className="text-slate-500">
-          Optional Google Gemini (<code className="font-mono">@google/genai</code>) integration with Windows Credential Manager key storage, diff preview, and explicit user confirmation before mutations arrives in Phase 7.
-        </p>
-      </div>
+    <div className="mx-auto max-w-5xl">
+      <AiAssistantWorkspace
+        projectName={activeWorkspace?.project.name ?? null}
+        boardFqbn={activeWorkspace?.project.board.fqbn ?? null}
+        hasActiveProject={Boolean(activeWorkspace)}
+        currentFirmwareCode={activeWorkspace?.firmwareEntryContent ?? ''}
+        validationIssueCount={validationIssues.length}
+        keyStatus={keyStatus}
+        isNativeRuntime={isNativeRuntime}
+        isLoading={isLoading}
+        lastResponse={lastResponse}
+        errorMessage={errorMessage}
+        onSaveApiKey={handleSaveKey}
+        onDeleteApiKey={handleDeleteKey}
+        onAskAi={handleAskAi}
+        onApplyProposedCode={(code) => {
+          updateFirmwareEntryContent(code);
+          appendLog('info', 'AI', 'User confirmed and applied AI-proposed firmware to editor.');
+          setLastResponse(null);
+        }}
+        onDiscardProposal={() => {
+          setLastResponse(null);
+        }}
+      />
     </div>
   );
 }

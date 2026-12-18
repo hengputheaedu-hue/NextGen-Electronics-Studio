@@ -14,7 +14,7 @@ describe('@nextgen/component-schema', () => {
   });
 
   it('validates every entry in the canonical MVP_COMPONENT_CATALOG', () => {
-    expect(MVP_COMPONENT_CATALOG.length).toBe(6);
+    expect(MVP_COMPONENT_CATALOG.length).toBe(10);
     for (const def of MVP_COMPONENT_CATALOG) {
       const parsed = parseComponentDefinition(def);
       expect(parsed.pins.length).toBeGreaterThanOrEqual(2);
