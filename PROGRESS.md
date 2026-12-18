@@ -10,7 +10,7 @@
 | Phase | Name | Status | Gate Notes |
 | --- | --- | --- | --- |
 | **Phase 0** | Research, Architecture, Docs & Prep | **Complete** | All 17+ docs, 6 ADRs, canonical TypeScript contract stubs, repo layout, and Git repo initialized. |
-| **Phase 1** | Desktop Foundation (Tauri 2 + SQLite) | **Complete** | Tauri 2 Windows binary built (`nextgen-electronics-studio.exe`), `rusqlite` WAL + migrations + `path_guard` + portable project CRUD + React 19 IDE shell. All 7 Rust tests, 8 Vitest tests, `tsc`, `vite build`, and `cargo clippy -D warnings` passed. |
+| **Phase 1** | Desktop Foundation (Tauri 2 + SQLite) | **Complete** | Tauri 2 Windows binary + signed NSIS installer (`4.11 MiB`) + Ed25519 one-click auto-updater (`tauri-plugin-updater` + `tauri-plugin-process`, passive Windows upgrades), `rusqlite` WAL + migrations + `path_guard` + portable project CRUD + React 19 IDE shell. All Rust & Vitest suites pass. |
 | **Phase 2** | 3D Electronics Laboratory | **Next** | Ready to begin: Three.js + `@react-three/fiber` v9 + `@react-three/drei` v10 workspace. |
 | **Phase 3** | Component Registry & 2D/3D Circuit Engine | Pending | Depends on Phase 1–2. |
 | **Phase 4** | Firmware IDE & Arduino CLI | Pending | Depends on Phase 1; requires `arduino-cli` + `arduino:avr` core for real compilation. |

@@ -2,6 +2,11 @@ import { create } from 'zustand';
 import { validateCircuitStructure, type ValidationIssue } from '@nextgen/circuit-schema';
 import type { ProjectDocument } from '@nextgen/project-schema';
 import { studioApi } from '../services/studioApi';
+import {
+  updaterService,
+  type AvailableUpdateInfo,
+  type UpdateDownloadProgress,
+} from '../services/updaterService';
 import type {
   AppInfo,
   BottomPanelTab,
@@ -30,6 +35,11 @@ interface StudioStoreState {
   logs: StudioLogEntry[];
   validationIssues: ValidationIssue[];
 
+  updateStatus: 'idle' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'error';
+  availableUpdate: AvailableUpdateInfo | null;
+  updateProgress: UpdateDownloadProgress | null;
+  updateMessage: string | null;
+
   bootstrap: () => Promise<void>;
   refreshProjects: () => Promise<void>;
   createNewProject: (request: CreateProjectRequest) => Promise<LoadedProjectWorkspace>;
@@ -48,6 +58,8 @@ interface StudioStoreState {
   toggleRightSidebar: () => void;
   clearError: () => void;
   appendLog: (level: StudioLogEntry['level'], source: string, message: string) => void;
+  checkForUpdates: () => Promise<void>;
+  installAvailableUpdate: () => Promise<void>;
 }
 
 function applyDocumentTheme(theme: ThemeMode) {
@@ -97,6 +109,11 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     ),
   ],
   validationIssues: [],
+
+  updateStatus: 'idle',
+  availableUpdate: null,
+  updateProgress: null,
+  updateMessage: null,
 
   bootstrap: async () => {
     set({ isBusy: true, errorBanner: null });
@@ -395,4 +412,71 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   clearError: () => set({ errorBanner: null }),
   appendLog: (level, source, message) =>
     set((s) => ({ logs: [...s.logs, makeLog(level, source, message)] })),
+
+  checkForUpdates: async () => {
+    set({
+      updateStatus: 'checking',
+      updateMessage: 'Checking signed release feed for updates...',
+      updateProgress: null,
+    });
+    try {
+      const update = await updaterService.checkForUpdate();
+      if (update) {
+        set((state) => ({
+          updateStatus: 'available',
+          availableUpdate: update,
+          updateMessage: `Version v${update.version} is available (installed: v${update.currentVersion}).`,
+          statusMessage: `Update v${update.version} ready to install`,
+          logs: [
+            ...state.logs,
+            makeLog('info', 'Updater', `Update available: v${update.version}`),
+          ],
+        }));
+      } else {
+        set((state) => ({
+          updateStatus: 'up-to-date',
+          availableUpdate: null,
+          updateMessage: `You are on the latest version (v${state.appInfo?.version ?? '0.1.0'}).`,
+          statusMessage: 'Application is up to date',
+          logs: [...state.logs, makeLog('info', 'Updater', 'No newer version found.')],
+        }));
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set((state) => ({
+        updateStatus: 'error',
+        updateMessage: msg,
+        logs: [...state.logs, makeLog('warning', 'Updater', `Update check failed: ${msg}`)],
+      }));
+    }
+  },
+
+  installAvailableUpdate: async () => {
+    const pending = get().availableUpdate;
+    set({
+      updateStatus: 'downloading',
+      updateMessage: pending
+        ? `Downloading and verifying v${pending.version}...`
+        : 'Downloading and verifying update...',
+      updateProgress: { downloadedBytes: 0, totalBytes: null, percent: 0 },
+    });
+    try {
+      await updaterService.installPendingUpdateAndRestart((progress) => {
+        set({
+          updateProgress: progress,
+          updateMessage:
+            progress.percent !== null
+              ? `Downloading update... ${progress.percent}%`
+              : `Downloading update (${Math.round(progress.downloadedBytes / 1024)} KB)...`,
+        });
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      set((state) => ({
+        updateStatus: 'error',
+        updateMessage: msg,
+        logs: [...state.logs, makeLog('error', 'Updater', `Update install failed: ${msg}`)],
+      }));
+    }
+  },
 }));

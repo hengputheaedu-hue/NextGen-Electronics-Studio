@@ -12,5 +12,6 @@ describe('NEXTGEN Electronics Studio IDE Shell', () => {
 
     expect(await screen.findByText('New Electronics Project Wizard')).toBeInTheDocument();
     expect(screen.getByText('Arduino Uno R3 (ATmega328P)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Update/i })).toBeInTheDocument();
   });
 });

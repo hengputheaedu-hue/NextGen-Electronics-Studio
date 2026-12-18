@@ -27,6 +27,8 @@ import {
   Redo2,
   Wrench,
   AlertCircle,
+  Download,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { useStudioStore } from '../stores/useStudioStore';
@@ -66,6 +68,10 @@ export function LayoutShell() {
     rightSidebarOpen,
     logs,
     validationIssues,
+    updateStatus,
+    availableUpdate,
+    updateProgress,
+    updateMessage,
     saveActiveProject,
     openProjectAtPath,
     setTheme,
@@ -74,6 +80,8 @@ export function LayoutShell() {
     toggleRightSidebar,
     clearError,
     appendLog,
+    checkForUpdates,
+    installAvailableUpdate,
   } = useStudioStore();
 
   useEffect(() => {
@@ -190,6 +198,31 @@ export function LayoutShell() {
                 : 'MODE: VISUAL ONLY'}
             </span>
           )}
+          {updateStatus === 'available' && availableUpdate ? (
+            <button
+              type="button"
+              onClick={() => void installAvailableUpdate()}
+              className="inline-flex items-center gap-1.5 rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+              title={`Download, verify signature, and update to v${availableUpdate.version}`}
+            >
+              <Download className="h-3.5 w-3.5" />
+              Update v{availableUpdate.version}
+            </button>
+          ) : (
+            <ToolbarButton
+              icon={RefreshCw}
+              label={
+                updateStatus === 'checking'
+                  ? 'Checking...'
+                  : updateStatus === 'downloading'
+                    ? `Updating${updateProgress?.percent !== null && updateProgress?.percent !== undefined ? ` ${updateProgress.percent}%` : '...'}`
+                    : 'Update'
+              }
+              title="Check for signed application updates"
+              onClick={() => void checkForUpdates()}
+              disabled={updateStatus === 'checking' || updateStatus === 'downloading'}
+            />
+          )}
           <ToolbarButton
             icon={PanelBottom}
             title="Toggle Bottom Panel"
@@ -225,6 +258,33 @@ export function LayoutShell() {
           >
             <X className="h-3.5 w-3.5" />
           </button>
+        </div>
+      )}
+
+      {/* One-Click Update Banner */}
+      {(updateStatus === 'available' || updateStatus === 'downloading') && (
+        <div className="flex items-center justify-between border-b border-emerald-500/40 bg-emerald-500/15 px-4 py-1.5 text-xs text-emerald-800 dark:text-emerald-200">
+          <div className="flex items-center gap-3">
+            <Download className="h-4 w-4 shrink-0" />
+            <span>{updateMessage}</span>
+            {updateStatus === 'downloading' && updateProgress?.percent !== null && updateProgress?.percent !== undefined && (
+              <div className="h-1.5 w-32 overflow-hidden rounded-full bg-emerald-950/30">
+                <div
+                  className="h-full bg-emerald-500 transition-all"
+                  style={{ width: `${updateProgress.percent}%` }}
+                />
+              </div>
+            )}
+          </div>
+          {updateStatus === 'available' && (
+            <button
+              type="button"
+              onClick={() => void installAvailableUpdate()}
+              className="rounded bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+            >
+              Install Update &amp; Restart
+            </button>
+          )}
         </div>
       )}
 

@@ -28,7 +28,8 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "createUpdaterArtifacts": true,
+    "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -38,6 +39,17 @@
       "nsis": {
         "displayLanguageSelector": false,
         "compression": "lzma"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRCM0IyMTczMUJCQzJERjkKUldUNUxid2JjeUU3UzdvazRla1YzVWdNS0gwZ3g4TWlJVXJIUjBpdlJONUZkUGQxeHNqNDc1aFUK",
+      "endpoints": [
+        "https://github.com/hengputheaedu-hue/NextGen-Electronics-Studio/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

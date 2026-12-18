@@ -66,14 +66,28 @@ npm run tauri:dev
 
 ---
 
-## 3. Building Windows Installers *(Phase 8 / Release)*
+## 3. Building the Signed Windows Installer & One-Click Updates
 
-Tauri 2 bundles both **NSIS (`.exe`)** and **MSI (`.msi`)** installers:
+NEXTGEN Electronics Studio uses Tauri 2's **NSIS installer** (`-setup.exe`) combined with **`tauri-plugin-updater`** (Ed25519 signature verification + Windows `passive` in-place upgrades).
+
+### Local Signed Installer Build
+Keep your private signing key strictly outside Git (generated at `%USERPROFILE%\.tauri\nextgen-electronics-studio.key`):
 
 ```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = "$env:USERPROFILE\.tauri\nextgen-electronics-studio.key"
 npm run tauri:build
 ```
 
-Generated artifacts:
-- NSIS Installer: `apps/desktop/src-tauri/target/release/bundle/nsis/NEXTGEN-Electronics-Studio_<version>_x64-setup.exe`
-- MSI Installer: `apps/desktop/src-tauri/target/release/bundle/msi/NEXTGEN-Electronics-Studio_<version>_x64_en-US.msi`
+Generated artifacts in `apps/desktop/src-tauri/target/release/bundle/nsis/`:
+- **Installer:** `NEXTGEN Electronics Studio_<version>_x64-setup.exe`
+- **Updater Signature:** `NEXTGEN Electronics Studio_<version>_x64-setup.exe.sig`
+
+### Publishing a One-Click Update
+1. Bump `"version"` in `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src-tauri/Cargo.toml`, and `apps/desktop/package.json`.
+2. Run the signed build above.
+3. Generate the signed release manifest `latest.json`:
+   ```powershell
+   node scripts/generate-latest-json.mjs --notes "Phase X release highlights"
+   ```
+4. Upload both the `-setup.exe` installer and `latest.json` to your GitHub Release (or update server configured in `tauri.conf.json`).
+5. Installed users simply click **Update** in the top toolbar (or **Check for Updates** in About) -> **Install Update & Restart** for a one-click in-place upgrade.

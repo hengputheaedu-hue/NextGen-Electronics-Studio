@@ -91,7 +91,14 @@ export function AiAssistantView() {
 }
 
 export function AboutDocsView() {
-  const { appInfo } = useStudioStore();
+  const {
+    appInfo,
+    updateStatus,
+    availableUpdate,
+    updateMessage,
+    checkForUpdates,
+    installAvailableUpdate,
+  } = useStudioStore();
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <h1 className="flex items-center gap-2 text-lg font-bold">
@@ -108,6 +115,43 @@ export function AboutDocsView() {
         <p className="border-t border-slate-200 pt-3 text-slate-600 dark:border-slate-800 dark:text-slate-400">
           All core dependencies use permissive open-source licenses (MIT, Apache-2.0, BSD, ISC). External GPL tools (<code className="font-mono">arduino-cli</code>, <code className="font-mono">qemu</code>) are strictly isolated as separate subprocesses and never linked into application binaries.
         </p>
+      </div>
+
+      {/* One-Click Signed Application Updates */}
+      <div className="rounded-lg border border-slate-300 bg-white p-5 text-xs space-y-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-semibold">Software Updates (Signed One-Click)</div>
+            <p className="mt-0.5 text-slate-500">
+              Updates are strictly user-initiated (offline-first), cryptographically verified with Ed25519 signatures, and installed in-place automatically.
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            {updateStatus === 'available' && availableUpdate ? (
+              <button
+                type="button"
+                onClick={() => void installAvailableUpdate()}
+                className="rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+              >
+                Install v{availableUpdate.version} &amp; Restart
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={updateStatus === 'checking' || updateStatus === 'downloading'}
+                onClick={() => void checkForUpdates()}
+                className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500 disabled:opacity-40"
+              >
+                {updateStatus === 'checking' ? 'Checking...' : 'Check for Updates'}
+              </button>
+            )}
+          </div>
+        </div>
+        {updateMessage && (
+          <div className="rounded border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] dark:border-slate-800 dark:bg-slate-950">
+            {updateMessage}
+          </div>
+        )}
       </div>
     </div>
   );
