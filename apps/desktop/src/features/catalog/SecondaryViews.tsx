@@ -1,0 +1,114 @@
+import { SUPPORTED_BOARD_PRESETS } from '@nextgen/component-schema';
+import { CapabilityBadge } from '../../components/CapabilityBadge';
+import { useStudioStore } from '../../stores/useStudioStore';
+import { HelpCircle, Layers, Sparkles, Wrench } from 'lucide-react';
+
+export function ComponentLibraryView() {
+  return (
+    <div className="mx-auto max-w-5xl space-y-4">
+      <h1 className="flex items-center gap-2 text-lg font-bold">
+        <Layers className="h-5 w-5 text-cyan-500" />
+        Component Library Manager
+      </h1>
+      <p className="text-xs text-slate-500">
+        Every board and component explicitly declares its simulation capability status. Full MVP passive/actuator/breadboard JSON registry loads in Phase 3.
+      </p>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {SUPPORTED_BOARD_PRESETS.map((b) => (
+          <div
+            key={b.componentId}
+            className="rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-sm font-semibold">{b.name}</div>
+                <div className="font-mono text-[11px] text-slate-500">{b.componentId}</div>
+              </div>
+              <CapabilityBadge status={b.capabilityStatus} />
+            </div>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{b.summary}</p>
+            <div className="mt-2 text-[11px] font-mono text-slate-500">
+              Availability: {b.phaseAvailability} • Engine: {b.preferredEngine}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function HardwareManagerView() {
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <h1 className="flex items-center gap-2 text-lg font-bold">
+        <Wrench className="h-5 w-5 text-cyan-500" />
+        Hardware & Toolchain Manager
+      </h1>
+      <div className="rounded-lg border border-slate-300 bg-white p-5 text-xs space-y-3 dark:border-slate-800 dark:bg-slate-900">
+        <p className="text-slate-600 dark:text-slate-300">
+          External firmware toolchains and simulation binaries are invoked out-of-process with strict path confinement and GPL isolation boundaries.
+        </p>
+        <div className="space-y-2 font-mono">
+          <div className="flex justify-between rounded border border-slate-200 p-2.5 dark:border-slate-800">
+            <span>arduino-cli (External GPLv3 CLI — Phase 4)</span>
+            <span className="text-amber-600 dark:text-amber-400">Detection wired in Phase 4</span>
+          </div>
+          <div className="flex justify-between rounded border border-slate-200 p-2.5 dark:border-slate-800">
+            <span>avr8js Worker (MIT Isolated Node.js Process — Phase 5)</span>
+            <span className="text-cyan-600 dark:text-cyan-400">Planned MVP Engine</span>
+          </div>
+          <div className="flex justify-between rounded border border-slate-200 p-2.5 dark:border-slate-800">
+            <span>Renode (MIT) / Espressif QEMU (GPLv2 External) / ngspice (BSD)</span>
+            <span className="text-slate-500">Phase 6 Adapters</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AiAssistantView() {
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <h1 className="flex items-center gap-2 text-lg font-bold">
+        <Sparkles className="h-5 w-5 text-cyan-500" />
+        Optional AI Assistant (Gemini + MCP)
+      </h1>
+      <div className="rounded-lg border border-slate-300 bg-white p-5 text-xs space-y-2 dark:border-slate-800 dark:bg-slate-900">
+        <div className="font-semibold text-emerald-600 dark:text-emerald-400">
+          Offline-First Mode Active — Zero AI Credentials Required
+        </div>
+        <p className="text-slate-600 dark:text-slate-300">
+          Core 3D design, circuit validation, local compilation, and firmware simulation operate completely offline without an AI key.
+        </p>
+        <p className="text-slate-500">
+          Optional Google Gemini (<code className="font-mono">@google/genai</code>) integration with Windows Credential Manager key storage, diff preview, and explicit user confirmation before mutations arrives in Phase 7.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function AboutDocsView() {
+  const { appInfo } = useStudioStore();
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <h1 className="flex items-center gap-2 text-lg font-bold">
+        <HelpCircle className="h-5 w-5 text-cyan-500" />
+        About NEXTGEN Electronics Studio
+      </h1>
+      <div className="rounded-lg border border-slate-300 bg-white p-5 text-xs space-y-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="grid gap-2 sm:grid-cols-2 font-mono">
+          <div>Version: v{appInfo?.version ?? '0.1.0'}</div>
+          <div>Platform: {appInfo?.platform ?? 'windows'}</div>
+          <div>Desktop Shell: Tauri 2 + Rust</div>
+          <div>Local DB: SQLite (rusqlite WAL)</div>
+        </div>
+        <p className="border-t border-slate-200 pt-3 text-slate-600 dark:border-slate-800 dark:text-slate-400">
+          All core dependencies use permissive open-source licenses (MIT, Apache-2.0, BSD, ISC). External GPL tools (<code className="font-mono">arduino-cli</code>, <code className="font-mono">qemu</code>) are strictly isolated as separate subprocesses and never linked into application binaries.
+        </p>
+      </div>
+    </div>
+  );
+}

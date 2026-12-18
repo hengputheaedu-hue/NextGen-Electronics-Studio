@@ -12,14 +12,14 @@ Tracks concrete engineering work items organized by phase, owner role, and depen
 - [x] `P0-05` Create repository directory layout, root npm workspaces configuration, shared schema starter packages, `.gitignore`, `GEMINI.md`, and `PROGRESS.md`.
 - [x] `P0-06` Initialize local Git repository and commit verified Phase 0 baseline.
 
-## Phase 1: Desktop Foundation *(Blocked until Rust + VS C++ Build Tools installed)*
-- [ ] `P1-01` [Desktop/Rust] Initialize Tauri 2 project in `apps/desktop` (`src-tauri` + Vite/React 19/TS/Tailwind 4).
-- [ ] `P1-02` [Desktop/Rust] Implement `security/path_guard.rs` and unit tests for path traversal/symlink rejection.
-- [ ] `P1-03` [Desktop/Rust] Implement SQLite `DatabaseManager` (`rusqlite` + `rusqlite_migration`, `001_initial.sql`, WAL, pre-migration backup).
-- [ ] `P1-04` [Desktop/Rust] Implement `ProjectService` (create, open, save, save-as, rename, duplicate, delete, list recent, atomic writes).
-- [ ] `P1-05` [Frontend] Implement Engineering IDE layout shell (top toolbar, sidebars, bottom panel, status bar, dark/light theme, keyboard shortcuts).
-- [ ] `P1-06` [Frontend] Implement Welcome Dashboard, New Project Wizard, Project Settings, Application Settings, and About views.
-- [ ] `P1-07` [QA] Verify project CRUD persistence + `cargo test` + Vitest suite on Windows.
+## Phase 1: Desktop Foundation *(Complete)*
+- [x] `P1-01` [Desktop/Rust] Initialize Tauri 2 project in `apps/desktop` (`src-tauri` + Vite/React 19/TS/Tailwind 4).
+- [x] `P1-02` [Desktop/Rust] Implement `security/path_guard.rs` and unit tests for path traversal/symlink rejection.
+- [x] `P1-03` [Desktop/Rust] Implement SQLite `DatabaseManager` (`rusqlite` + `rusqlite_migration`, `001_initial.sql`, WAL, pre-migration backup).
+- [x] `P1-04` [Desktop/Rust] Implement `ProjectService` (create, open, save, save-as, rename, duplicate, delete, list recent, atomic writes).
+- [x] `P1-05` [Frontend] Implement Engineering IDE layout shell (top toolbar, sidebars, bottom panel, status bar, dark/light theme, keyboard shortcuts).
+- [x] `P1-06` [Frontend] Implement Welcome Dashboard, New Project Wizard, Project Settings, Application Settings, and About views.
+- [x] `P1-07` [QA] Verify project CRUD persistence + `cargo test` + Vitest suite on Windows.
 
 ## Phase 2: 3D Electronics Laboratory
 - [ ] `P2-01` [3D] Configure R3F v9 `<Canvas>`, studio lighting, OrbitControls, camera presets, and `2.54 mm` snapping workbench grid.

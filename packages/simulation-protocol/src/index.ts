@@ -1,97 +1,129 @@
-export type SimulationSessionState =
-  | 'idle'
-  | 'initialized'
-  | 'running'
-  | 'paused'
-  | 'stopped'
-  | 'error';
+import { z } from 'zod';
 
-export interface EngineCapabilities {
-  engineId: string;
-  displayName: string;
-  license: string;
-  supportedTargets: string[];
-  supportsFirmwareExecution: boolean;
-  supportsGpio: boolean;
-  supportsPwm: boolean;
-  supportsAdc: boolean;
-  supportsUart: boolean;
-  supportsI2c: boolean;
-  supportsSpi: boolean;
-  supportsAnalogSpice: boolean;
-  requiresExternalBinary: boolean;
-}
+export const SimulationSessionStateSchema = z.enum([
+  'idle',
+  'initialized',
+  'running',
+  'paused',
+  'stopped',
+  'error',
+]);
+export type SimulationSessionState = z.infer<typeof SimulationSessionStateSchema>;
 
-export interface GpioPinState {
-  direction: 'input' | 'output';
-  level: 0 | 1;
-  pwmDuty?: number;
-  voltage: number;
-}
+export const EngineCapabilitiesSchema = z.object({
+  engineId: z.string().min(1),
+  displayName: z.string().min(1),
+  license: z.string().min(1),
+  supportedTargets: z.array(z.string()),
+  supportsFirmwareExecution: z.boolean(),
+  supportsGpio: z.boolean(),
+  supportsPwm: z.boolean(),
+  supportsAdc: z.boolean(),
+  supportsUart: z.boolean(),
+  supportsI2c: z.boolean(),
+  supportsSpi: z.boolean(),
+  supportsAnalogSpice: z.boolean(),
+  requiresExternalBinary: z.boolean(),
+});
+export type EngineCapabilities = z.infer<typeof EngineCapabilitiesSchema>;
 
-export interface PeripheralStateFrame {
-  state: Record<string, number | boolean | string>;
-  warnings?: string[];
-}
+export const GpioPinStateSchema = z.object({
+  direction: z.enum(['input', 'output']),
+  level: z.union([z.literal(0), z.literal(1)]),
+  pwmDuty: z.number().min(0).max(1).optional(),
+  voltage: z.number(),
+});
+export type GpioPinState = z.infer<typeof GpioPinStateSchema>;
 
-export interface PeripheralInputEvent {
-  instanceId: string;
-  inputType: 'button_press' | 'button_release' | 'potentiometer_set' | 'sensor_value';
-  value: number | boolean;
-}
+export const PeripheralStateFrameSchema = z.object({
+  state: z.record(z.union([z.number(), z.boolean(), z.string()])),
+  warnings: z.array(z.string()).optional(),
+});
+export type PeripheralStateFrame = z.infer<typeof PeripheralStateFrameSchema>;
 
-export type WorkerCommand =
-  | {
-      id: string;
-      type: 'initialize';
-      payload: {
-        sessionId: string;
-        boardId: string;
-        mcu: string;
-        clockHz: number;
-        firmwareHexPath: string;
-        circuitJson: unknown;
-        componentDefsJson: unknown[];
-        serialBaudRate: number;
-      };
-    }
-  | { id: string; type: 'start' }
-  | { id: string; type: 'pause' }
-  | { id: string; type: 'resume' }
-  | { id: string; type: 'stop' }
-  | { id: string; type: 'reset' }
-  | { id: string; type: 'serial_rx'; payload: { data: string } }
-  | { id: string; type: 'inject_input'; payload: PeripheralInputEvent }
-  | { id: string; type: 'ping'; timestampMs: number }
-  | { id: string; type: 'dispose' };
+export const PeripheralInputEventSchema = z.object({
+  instanceId: z.string().min(1),
+  inputType: z.enum(['button_press', 'button_release', 'potentiometer_set', 'sensor_value']),
+  value: z.union([z.number(), z.boolean()]),
+});
+export type PeripheralInputEvent = z.infer<typeof PeripheralInputEventSchema>;
 
-export type WorkerEvent =
-  | { type: 'ack'; commandId: string; ok: boolean; error?: string }
-  | { type: 'pong'; timestampMs: number }
-  | {
-      type: 'status';
-      sessionId: string;
-      state: SimulationSessionState;
-      simTimeUs: number;
-      cycles: number;
-    }
-  | {
-      type: 'state_frame';
-      sessionId: string;
-      simTimeUs: number;
-      gpio: Record<string, GpioPinState>;
-      peripherals: Record<string, PeripheralStateFrame>;
-    }
-  | {
-      type: 'serial_tx';
-      sessionId: string;
-      simTimeUs: number;
-      data: string;
-    }
-  | {
-      type: 'diagnostic';
-      sessionId: string;
-      severity: 'info' | 'warning' | 'error';
-      code: string;
-      message: string;
-    };
+export const WorkerCommandSchema = z.discriminatedUnion('type', [
+  z.object({
+    id: z.string().min(1),
+    type: z.literal('initialize'),
+    payload: z.object({
+      sessionId: z.string().min(1),
+      boardId: z.string().min(1),
+      mcu: z.string().min(1),
+      clockHz: z.number().int().positive(),
+      firmwareHexPath: z.string().min(1),
+      circuitJson: z.unknown(),
+      componentDefsJson: z.array(z.unknown()),
+      serialBaudRate: z.number().int().positive(),
+    }),
+  }),
+  z.object({ id: z.string().min(1), type: z.literal('start') }),
+  z.object({ id: z.string().min(1), type: z.literal('pause') }),
+  z.object({ id: z.string().min(1), type: z.literal('resume') }),
+  z.object({ id: z.string().min(1), type: z.literal('stop') }),
+  z.object({ id: z.string().min(1), type: z.literal('reset') }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal('serial_rx'),
+    payload: z.object({ data: z.string() }),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal('inject_input'),
+    payload: PeripheralInputEventSchema,
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal('ping'),
+    timestampMs: z.number(),
+  }),
+  z.object({ id: z.string().min(1), type: z.literal('dispose') }),
+]);
+export type WorkerCommand = z.infer<typeof WorkerCommandSchema>;
+
+export const WorkerEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('ack'),
+    commandId: z.string(),
+    ok: z.boolean(),
+    error: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('pong'),
+    timestampMs: z.number(),
+  }),
+  z.object({
+    type: z.literal('status'),
+    sessionId: z.string(),
+    state: SimulationSessionStateSchema,
+    simTimeUs: z.number(),
+    cycles: z.number(),
+  }),
+  z.object({
+    type: z.literal('state_frame'),
+    sessionId: z.string(),
+    simTimeUs: z.number(),
+    gpio: z.record(GpioPinStateSchema),
+    peripherals: z.record(PeripheralStateFrameSchema),
+  }),
+  z.object({
+    type: z.literal('serial_tx'),
+    sessionId: z.string(),
+    simTimeUs: z.number(),
+    data: z.string(),
+  }),
+  z.object({
+    type: z.literal('diagnostic'),
+    sessionId: z.string(),
+    severity: z.enum(['info', 'warning', 'error']),
+    code: z.string(),
+    message: z.string(),
+  }),
+]);
+export type WorkerEvent = z.infer<typeof WorkerEventSchema>;

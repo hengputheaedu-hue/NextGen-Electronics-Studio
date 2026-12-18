@@ -5,18 +5,23 @@
   "description": "NEXTGEN Electronics Studio — Professional 3D Electronics Design, Microcontroller Programming & Simulation Desktop Application",
   "workspaces": [
     "packages/*",
-    "apps/*",
-    "simulation/*"
+    "apps/desktop"
   ],
   "engines": {
     "node": ">=20.0.0",
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "build:packages": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "desktop:dev": "npm --workspace @nextgen/desktop run dev",
+    "desktop:build": "npm --workspace @nextgen/desktop run build",
     "tauri:dev": "npm --workspace @nextgen/desktop run tauri dev",
     "tauri:build": "npm --workspace @nextgen/desktop run tauri build"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
   }
 }
