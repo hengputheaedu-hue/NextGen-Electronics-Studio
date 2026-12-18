@@ -24,7 +24,9 @@ jobs:
   build-and-release:
     name: Build Signed NSIS Installer & Publish Release
     runs-on: windows-latest
-    shell: pwsh
+    defaults:
+      run:
+        shell: pwsh
 
     steps:
       - name: Checkout repository

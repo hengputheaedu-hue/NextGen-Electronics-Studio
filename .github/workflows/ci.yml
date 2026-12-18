@@ -16,7 +16,9 @@ jobs:
   verify:
     name: Typecheck, Vitest & Rust Tests (Windows)
     runs-on: windows-latest
-    shell: pwsh
+    defaults:
+      run:
+        shell: pwsh
 
     steps:
       - uses: actions/checkout@v4
