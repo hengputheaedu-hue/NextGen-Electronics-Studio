@@ -20,7 +20,8 @@
     "desktop:dev": "npm --workspace @nextgen/desktop run dev",
     "desktop:build": "npm --workspace @nextgen/desktop run build",
     "tauri:dev": "npm --workspace @nextgen/desktop run tauri dev",
-    "tauri:build": "npm --workspace @nextgen/desktop run tauri build"
+    "tauri:build": "npm --workspace @nextgen/desktop run tauri build",
+    "release:bump": "node scripts/bump-version.mjs"
   },
   "devDependencies": {
     "typescript": "^5.8.3",
