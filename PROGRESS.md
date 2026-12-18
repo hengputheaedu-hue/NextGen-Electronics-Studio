@@ -1,7 +1,7 @@
 # Project Progress — NEXTGEN Electronics Studio
 
 **Last Updated:** 2026-12-18  
-**Current Phase:** Phases 0–8 Complete (`v1.0.0` Release Candidate) — Signed Windows NSIS Installer + One-Click Updater Ready
+**Current Phase:** `v1.1.0` Release — Split Studio Workbench, Multi-Theme System, Command Palette & Signed Windows Installer Ready
 
 ---
 
@@ -18,6 +18,7 @@
 | **Phase 6** | Extended Hardware & Engine Adapters | **Complete** | 5 multi-engine adapters (`avr8js`, `renode`, `qemu-esp32`, `ngspice` + MNA DC solver, `visual-only`) + SG90 Servo PWM, Piezo Buzzer, RGB LED, and HC-SR04 Ultrasonic acoustic simulation + 3D models. |
 | **Phase 7** | Optional AI Assistant & Local MCP Server | **Complete** | Standalone stdio `@nextgen/mcp-server` (7 Zod-validated tools reusing `@nextgen/*`, strict `--workspace` path guard, 0 shell tools) + Rust Windows Credential Manager keyring + optional Gemini client + diff/confirmation AI Assistant UI. |
 | **Phase 8** | Quality, Security, Perf & Windows Release | **Complete** | Bundled standalone `avr8-worker.mjs` (`96.9 KiB`) inside Tauri resources, `THIRD-PARTY-NOTICES.md`, 25/25 Rust tests, 0 Clippy warnings, 48/48 Vitest tests, zero-mock E2E test, and signed `v1.0.0` Windows NSIS installer + `latest.json`. |
+| **v1.1.0** | Split Studio UX & Multi-Theme Polish | **Complete** | Resizable Split Studio (Code + 3D / 2D / Sim side-by-side with live 3D HUD), 3 synchronized themes (`Lab Dark`, `Blueprint Midnight`, `Studio Light`), `Ctrl+K` Command Palette, collapsible navigation rail, live toast notifications, Dashboard System Readiness strip, and signed `v1.1.0` NSIS update installer. |
 
 ---
 
@@ -36,7 +37,7 @@
 
 ---
 
-## Active Blockers & Immediate Next Action
+## Current Status & Release Artifacts
 
-1. **MVP Achieved (Phases 0–5 Complete):** All 16 Rust tests, 32 Vitest tests, `cargo clippy -D warnings`, offline Vite production bundle, and zero-mock real E2E MVP test (`tests/mvp-e2e.test.mjs`) pass.
-2. **Next Options:** Build the signed **`v0.5.0` MVP Windows Installer** (so you can install/update your Windows desktop app with the full 3D Lab + 2D Circuit Editor + Offline Monaco IDE + Real `avr8js` Simulation!) OR continue directly into **Phase 6 (Extended Hardware)** / **Phase 7 (Optional Gemini AI & Local MCP Server)**.
+1. **All Automated Suites Verified (`v1.1.0`):** 25/25 Rust backend tests, 48/48 Vitest workspace tests across 7 workspaces, 0 TypeScript errors across all 6 TS workspaces, and zero-mock real `arduino-cli` + `avr8js` E2E verification (`tests/mvp-e2e.test.mjs`).
+2. **Signed Windows Release & Auto-Updater (`v1.1.0`):** Built signed `NEXTGEN Electronics Studio_1.1.0_x64-setup.exe` + `.sig` + `latest.json` ready for GitHub Releases one-click update delivery.

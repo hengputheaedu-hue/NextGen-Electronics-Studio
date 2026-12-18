@@ -232,8 +232,8 @@ export function Circuit2DEditor() {
         animated: hasError,
         selected: isSelected,
         label: conn.netName ?? conn.signalType,
-        labelStyle: { fontSize: 10, fill: theme === 'dark' ? '#cbd5e1' : '#334155' },
-        labelBgStyle: { fill: theme === 'dark' ? '#0f172a' : '#f8fafc', fillOpacity: 0.85 },
+        labelStyle: { fontSize: 10, fill: theme === 'light' ? '#334155' : '#cbd5e1' },
+        labelBgStyle: { fill: theme === 'light' ? '#f8fafc' : '#0f172a', fillOpacity: 0.85 },
         style: {
           stroke: hasError ? '#f43f5e' : isSelected ? '#22d3ee' : conn.color,
           strokeWidth: hasError || isSelected ? 3 : 2,
@@ -380,19 +380,25 @@ export function Circuit2DEditor() {
               deleted.forEach((e) => removeConnection(e.id));
             }}
             fitView
-            className={theme === 'dark' ? 'bg-slate-950' : 'bg-white'}
+            className={
+              theme === 'blueprint'
+                ? 'bg-[#061326]'
+                : theme === 'dark'
+                  ? 'bg-slate-950'
+                  : 'bg-white'
+            }
           >
             <Background
               variant={BackgroundVariant.Dots}
               gap={20}
               size={1.2}
-              color={theme === 'dark' ? '#334155' : '#cbd5e1'}
+              color={theme === 'blueprint' ? '#1e4b85' : theme === 'dark' ? '#334155' : '#cbd5e1'}
             />
             <Controls />
             <MiniMap
               pannable
               zoomable
-              nodeColor={theme === 'dark' ? '#0891b2' : '#0284c7'}
+              nodeColor={theme === 'light' ? '#0284c7' : '#0891b2'}
             />
           </ReactFlow>
         </div>

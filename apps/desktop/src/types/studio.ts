@@ -17,7 +17,14 @@ export type WorkspaceScreenId =
 
 export type BottomPanelTab = 'build' | 'serial' | 'logs' | 'diagnostics';
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = 'dark' | 'blueprint' | 'light';
+
+export interface StudioToast {
+  id: string;
+  level: 'info' | 'success' | 'warning' | 'error';
+  title: string;
+  detail?: string;
+}
 
 export interface AppInfo {
   appName: string;

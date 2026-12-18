@@ -328,7 +328,16 @@ export function Lab3DWorkspace({ compact = false }: { compact?: boolean } = {}) 
               selectConnection(null);
             }}
           >
-            <color attach="background" args={[theme === 'dark' ? '#0b1120' : '#e2e8f0']} />
+            <color
+              attach="background"
+              args={[
+                theme === 'blueprint'
+                  ? '#061326'
+                  : theme === 'dark'
+                    ? '#090f1d'
+                    : '#e2e8f0',
+              ]}
+            />
 
             {/* Studio Engineering Lighting Rig */}
             <ambientLight intensity={0.65} />
@@ -350,7 +359,13 @@ export function Lab3DWorkspace({ compact = false }: { compact?: boolean } = {}) 
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.25, 0]} receiveShadow>
               <planeGeometry args={[800, 800]} />
               <meshStandardMaterial
-                color={theme === 'dark' ? '#0f172a' : '#cbd5e1'}
+                color={
+                  theme === 'blueprint'
+                    ? '#091b34'
+                    : theme === 'dark'
+                      ? '#0f172a'
+                      : '#cbd5e1'
+                }
                 roughness={0.92}
                 metalness={0.04}
               />
@@ -362,10 +377,22 @@ export function Lab3DWorkspace({ compact = false }: { compact?: boolean } = {}) 
               position={[0, -0.1, 0]}
               cellSize={2.54}
               cellThickness={0.5}
-              cellColor={theme === 'dark' ? '#1e293b' : '#94a3b8'}
+              cellColor={
+                theme === 'blueprint'
+                  ? '#133056'
+                  : theme === 'dark'
+                    ? '#1e293b'
+                    : '#94a3b8'
+              }
               sectionSize={25.4}
               sectionThickness={1.0}
-              sectionColor={theme === 'dark' ? '#334155' : '#64748b'}
+              sectionColor={
+                theme === 'blueprint'
+                  ? '#1e4b85'
+                  : theme === 'dark'
+                    ? '#334155'
+                    : '#64748b'
+              }
               fadeDistance={420}
               infiniteGrid
             />

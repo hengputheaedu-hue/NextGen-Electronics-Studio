@@ -16,5 +16,12 @@ describe('NEXTGEN Electronics Studio IDE Shell', () => {
     const updateBtn = screen.getByRole('button', { name: /Update/i });
     fireEvent.click(updateBtn);
     expect(await screen.findByRole('status')).toBeInTheDocument();
+
+    // Open Command Palette via Ctrl+K and switch to Blueprint Midnight theme
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(await screen.findByRole('dialog', { name: /Command Palette/i })).toBeInTheDocument();
+    const blueprintCmd = screen.getByRole('button', { name: /Blueprint Midnight/i });
+    fireEvent.click(blueprintCmd);
+    expect(document.documentElement.classList.contains('theme-blueprint')).toBe(true);
   });
 });

@@ -111,7 +111,7 @@ export function SplitStudioWorkspace({
     <FirmwareIDEWorkspace
       projectName={activeWorkspace.project.name}
       boardFqbn={activeWorkspace.project.board.fqbn}
-      theme={theme}
+      theme={theme === 'light' ? 'light' : 'dark'}
       files={
         firmwareFiles.length > 0
           ? firmwareFiles

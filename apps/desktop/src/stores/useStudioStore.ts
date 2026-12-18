@@ -43,6 +43,7 @@ import type {
   LoadedProjectWorkspace,
   ProjectRecord,
   StudioLogEntry,
+  StudioToast,
   ThemeMode,
 } from '../types/studio';
 
@@ -62,8 +63,10 @@ export interface StudioStoreState {
   statusMessage: string;
   bottomTab: BottomPanelTab;
   bottomPanelOpen: boolean;
+  leftSidebarCollapsed: boolean;
   rightSidebarOpen: boolean;
   logs: StudioLogEntry[];
+  toasts: StudioToast[];
   validationIssues: ValidationIssue[];
   netCount: number;
 
@@ -143,7 +146,10 @@ export interface StudioStoreState {
   setDefaultProjectsDir: (dir: string) => Promise<void>;
   setBottomTab: (tab: BottomPanelTab) => void;
   toggleBottomPanel: () => void;
+  toggleLeftSidebar: () => void;
   toggleRightSidebar: () => void;
+  pushToast: (toast: Omit<StudioToast, 'id'>) => void;
+  dismissToast: (id: string) => void;
   clearError: () => void;
   appendLog: (level: StudioLogEntry['level'], source: string, message: string) => void;
   checkForUpdates: () => Promise<void>;
@@ -178,10 +184,13 @@ export interface StudioStoreState {
 function applyDocumentTheme(theme: ThemeMode) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  if (theme === 'dark') {
-    root.classList.add('dark');
+  if (theme === 'light') {
+    root.classList.remove('dark', 'theme-blueprint');
+  } else if (theme === 'blueprint') {
+    root.classList.add('dark', 'theme-blueprint');
   } else {
-    root.classList.remove('dark');
+    root.classList.add('dark');
+    root.classList.remove('theme-blueprint');
   }
 }
 
@@ -283,14 +292,16 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   statusMessage: 'Ready — Offline Mode',
   bottomTab: 'diagnostics',
   bottomPanelOpen: true,
+  leftSidebarCollapsed: false,
   rightSidebarOpen: true,
   logs: [
     makeLog(
       'info',
       'StudioCore',
-      'NEXTGEN Electronics Studio initialized (Phase 3 — Hybrid 2D/3D Circuit Engine & Electrical Validator).'
+      'NEXTGEN Electronics Studio initialized (v1.1.0 — Split Studio Workbench & Multi-Theme IDE).'
     ),
   ],
+  toasts: [],
   validationIssues: [],
   netCount: 0,
 
@@ -335,7 +346,12 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
         studioApi.detectToolchain(),
       ]);
 
-      const savedTheme = settings.theme === 'light' ? 'light' : 'dark';
+      const savedTheme: ThemeMode =
+        settings.theme === 'light'
+          ? 'light'
+          : settings.theme === 'blueprint'
+            ? 'blueprint'
+            : 'dark';
       const savedGrid =
         typeof settings.gridSnapMm === 'number' && settings.gridSnapMm > 0
           ? settings.gridSnapMm
@@ -630,6 +646,11 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
           makeLog('info', 'ProjectService', `Atomically saved "${saved.project.name}" to disk & SQLite.`),
         ],
       }));
+      get().pushToast({
+        level: 'success',
+        title: `Saved "${saved.project.name}"`,
+        detail: 'project.json, circuit.json & firmware persisted atomically',
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       set((state) => ({
@@ -1047,6 +1068,13 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   setTheme: async (theme) => {
     applyDocumentTheme(theme);
     set({ theme });
+    const label =
+      theme === 'blueprint'
+        ? 'Blueprint Midnight'
+        : theme === 'light'
+          ? 'Studio Light'
+          : 'Lab Dark';
+    get().pushToast({ level: 'info', title: `Theme: ${label}` });
     try {
       await studioApi.setSetting('theme', theme);
     } catch {
@@ -1074,7 +1102,18 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
 
   setBottomTab: (bottomTab) => set({ bottomTab, bottomPanelOpen: true }),
   toggleBottomPanel: () => set((s) => ({ bottomPanelOpen: !s.bottomPanelOpen })),
+  toggleLeftSidebar: () => set((s) => ({ leftSidebarCollapsed: !s.leftSidebarCollapsed })),
   toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
+  pushToast: (toast) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { ...toast, id }] }));
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+      }, 3600);
+    }
+  },
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   clearError: () => set({ errorBanner: null }),
   appendLog: (level, source, message) =>
     set((s) => ({ logs: [...s.logs, makeLog(level, source, message)] })),
@@ -1303,6 +1342,19 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
           ),
         ],
       }));
+      get().pushToast(
+        res.success
+          ? {
+              level: 'success',
+              title: `Compiled cleanly in ${res.durationMs} ms`,
+              detail: `Flash: ${res.flashBytes ?? '?'} B · RAM: ${res.ramBytes ?? '?'} B`,
+            }
+          : {
+              level: 'error',
+              title: 'Firmware compilation failed',
+              detail: `${res.diagnostics.length} diagnostic(s) — check Build Output`,
+            }
+      );
       return res.success ? res.hexPath : null;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -1385,6 +1437,11 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
           makeLog('info', 'Simulation', `Spawned isolated avr8js worker for ${hexPath}`),
         ],
       }));
+      get().pushToast({
+        level: 'success',
+        title: 'Firmware simulation running',
+        detail: `${ws.project.board.mcu.toUpperCase()} executing compiled .hex via avr8js`,
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       set((s) => ({
@@ -1433,6 +1490,11 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       simGpio: {},
       simPeripherals: {},
       statusMessage: 'Simulation stopped',
+    });
+    get().pushToast({
+      level: 'info',
+      title: 'Simulation stopped',
+      detail: 'MCU worker terminated cleanly',
     });
   },
 

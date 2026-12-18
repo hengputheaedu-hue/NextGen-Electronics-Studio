@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -11,12 +11,15 @@ import {
   Home,
   Layers,
   Moon,
+  Palette,
   PanelBottom,
+  PanelLeft,
   PanelRight,
   Pause,
   Play,
   RotateCcw,
   Save,
+  Search,
   Settings,
   Sliders,
   Sparkles,
@@ -35,6 +38,16 @@ import {
 import { useStudioStore } from '../stores/useStudioStore';
 import { studioApi } from '../services/studioApi';
 import { ComponentInspector } from '../components/ComponentInspector';
+import { CommandPalette } from '../components/CommandPalette';
+import { ToastStack } from '../components/ToastStack';
+import type { ThemeMode } from '../types/studio';
+
+const THEME_CYCLE: ThemeMode[] = ['dark', 'blueprint', 'light'];
+const THEME_META: Record<ThemeMode, { label: string; short: string }> = {
+  dark: { label: 'Lab Dark', short: 'Dark' },
+  blueprint: { label: 'Blueprint Midnight', short: 'Blueprint' },
+  light: { label: 'Studio Light', short: 'Light' },
+};
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Dashboard', icon: Home },
@@ -56,6 +69,7 @@ const SECONDARY_NAV = [
 
 export function LayoutShell() {
   const navigate = useNavigate();
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const {
     appInfo,
     isNativeRuntime,
@@ -67,6 +81,7 @@ export function LayoutShell() {
     statusMessage,
     bottomTab,
     bottomPanelOpen,
+    leftSidebarCollapsed,
     rightSidebarOpen,
     logs,
     validationIssues,
@@ -94,6 +109,7 @@ export function LayoutShell() {
     setTheme,
     setBottomTab,
     toggleBottomPanel,
+    toggleLeftSidebar,
     toggleRightSidebar,
     clearError,
     checkForUpdates,
@@ -103,7 +119,10 @@ export function LayoutShell() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'p')) {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         if (activeWorkspace) {
           void saveActiveProject();
@@ -130,6 +149,14 @@ export function LayoutShell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeWorkspace, navigate, saveActiveProject, undoStack.length, redoStack.length, undoCircuit, redoCircuit]);
 
+  const cycleTheme = () => {
+    const idx = THEME_CYCLE.indexOf(theme);
+    const next = THEME_CYCLE[(idx + 1) % THEME_CYCLE.length];
+    void setTheme(next);
+  };
+
+  const ThemeIcon = theme === 'light' ? Sun : theme === 'blueprint' ? Palette : Moon;
+
   const handleOpenFolder = async () => {
     const picked = await studioApi.pickDirectory('Open Portable Project Directory');
     if (picked) {
@@ -139,15 +166,21 @@ export function LayoutShell() {
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="studio-bg flex h-screen w-screen flex-col text-slate-900 dark:text-slate-100">
       {/* Top Engineering Toolbar */}
-      <header className="flex h-11 shrink-0 items-center justify-between border-b border-slate-300 bg-white px-3 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 pr-3 border-r border-slate-300 dark:border-slate-800">
-            <div className="flex h-6 w-6 items-center justify-center rounded bg-cyan-600 text-white">
+      <header className="studio-surface flex h-11 shrink-0 items-center justify-between gap-2 border-b px-3">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <ToolbarButton
+            icon={PanelLeft}
+            title={leftSidebarCollapsed ? 'Expand Navigation Sidebar' : 'Collapse Navigation Sidebar'}
+            onClick={toggleLeftSidebar}
+            highlight={!leftSidebarCollapsed}
+          />
+          <div className="flex items-center gap-2 pr-3 border-r border-slate-300 dark:border-slate-700/70">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-xs">
               <Cpu className="h-3.5 w-3.5" />
             </div>
-            <span className="text-xs font-bold tracking-wider uppercase text-slate-800 dark:text-slate-100">
+            <span className="hidden sm:inline text-xs font-bold tracking-wider uppercase text-slate-800 dark:text-slate-100">
               NEXTGEN Studio
             </span>
           </div>
@@ -174,7 +207,7 @@ export function LayoutShell() {
             highlight={isDirty}
           />
 
-          <div className="mx-1 h-4 w-px bg-slate-300 dark:bg-slate-700" />
+          <div className="mx-0.5 h-4 w-px bg-slate-300 dark:bg-slate-700" />
 
           <ToolbarButton
             icon={Undo2}
@@ -189,55 +222,97 @@ export function LayoutShell() {
             disabled={redoStack.length === 0}
           />
 
-          <div className="mx-1 h-4 w-px bg-slate-300 dark:bg-slate-700" />
+          <div className="mx-0.5 h-4 w-px bg-slate-300 dark:bg-slate-700" />
 
-          <ToolbarButton
-            icon={Play}
-            label={simState === 'paused' ? 'Resume' : 'Run'}
-            title={
-              simState === 'paused'
-                ? 'Resume Firmware Simulation'
-                : 'Validate, Compile & Run Firmware Simulation'
-            }
-            onClick={() =>
-              void (simState === 'paused' ? resumeSimulation() : startActiveSimulation())
-            }
-            disabled={!activeWorkspace || isCompiling || simState === 'running'}
-            highlight={simState === 'running'}
-          />
-          <ToolbarButton
-            icon={Pause}
-            title="Pause Simulation"
-            onClick={() => void pauseSimulation()}
-            disabled={simState !== 'running'}
-          />
-          <ToolbarButton
-            icon={Square}
-            title="Stop Simulation"
-            onClick={() => void stopSimulation()}
-            disabled={simState !== 'running' && simState !== 'paused'}
-          />
-          <ToolbarButton
-            icon={RotateCcw}
-            title="Reset MCU"
-            onClick={() => void resetSimulation()}
-            disabled={simState !== 'running' && simState !== 'paused'}
-          />
+          {/* Simulation Transport Cluster */}
+          <div className="flex items-center gap-0.5 rounded-md border border-slate-300/80 bg-slate-100/70 p-0.5 dark:border-slate-700/80 dark:bg-slate-950/50">
+            <button
+              type="button"
+              title={
+                simState === 'paused'
+                  ? 'Resume Firmware Simulation'
+                  : 'Validate, Compile & Run Firmware Simulation'
+              }
+              onClick={() =>
+                void (simState === 'paused' ? resumeSimulation() : startActiveSimulation())
+              }
+              disabled={!activeWorkspace || isCompiling || simState === 'running'}
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                simState === 'running'
+                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-500'
+              }`}
+            >
+              {simState === 'running' ? (
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              ) : (
+                <Play className="h-3 w-3" />
+              )}
+              <span>{simState === 'paused' ? 'Resume' : simState === 'running' ? 'Running' : 'Run'}</span>
+            </button>
+            <button
+              type="button"
+              title="Pause Simulation"
+              onClick={() => void pauseSimulation()}
+              disabled={simState !== 'running'}
+              className="rounded p-1 text-amber-600 transition-colors hover:bg-amber-500/15 disabled:opacity-35 dark:text-amber-400"
+            >
+              <Pause className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Stop Simulation"
+              onClick={() => void stopSimulation()}
+              disabled={simState !== 'running' && simState !== 'paused'}
+              className="rounded p-1 text-rose-600 transition-colors hover:bg-rose-500/15 disabled:opacity-35 dark:text-rose-400"
+            >
+              <Square className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Reset MCU"
+              onClick={() => void resetSimulation()}
+              disabled={simState !== 'running' && simState !== 'paused'}
+              className="rounded p-1 text-cyan-600 transition-colors hover:bg-cyan-500/15 disabled:opacity-35 dark:text-cyan-400"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Center Command Palette Trigger */}
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          title="Open Command Palette (Ctrl+K)"
+          className="hidden lg:flex items-center gap-2 rounded-md border border-slate-300/90 bg-slate-100/70 px-3 py-1 text-[11px] text-slate-500 transition-colors hover:border-cyan-500/60 hover:text-slate-700 dark:border-slate-700/80 dark:bg-slate-950/50 dark:text-slate-400 dark:hover:text-slate-200"
+        >
+          <Search className="h-3 w-3 text-cyan-500" />
+          <span>Search commands, views, themes...</span>
+          <kbd className="ml-3 rounded border border-slate-300 px-1 py-0.2 font-mono text-[10px] dark:border-slate-700">
+            Ctrl+K
+          </kbd>
+        </button>
+
+        <div className="flex items-center gap-1.5 shrink-0">
           {activeWorkspace && (
             <span
-              className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
+              className={`hidden xl:inline-flex rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wide ${
                 simMode === 'firmware'
                   ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300'
                   : 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
               }`}
               title="Current Simulation Mode"
             >
-              {simMode === 'firmware' ? 'MODE: FIRMWARE SIM' : 'MODE: VISUAL ONLY'}
+              {simMode === 'firmware' ? 'FIRMWARE SIM' : 'VISUAL ONLY'}
             </span>
           )}
+          <ToolbarButton
+            icon={Search}
+            title="Open Command Palette (Ctrl+K)"
+            onClick={() => setPaletteOpen(true)}
+            className="lg:hidden"
+          />
           {updateStatus === 'available' && availableUpdate ? (
             <button
               type="button"
@@ -276,9 +351,10 @@ export function LayoutShell() {
             highlight={rightSidebarOpen}
           />
           <ToolbarButton
-            icon={theme === 'dark' ? Sun : Moon}
-            title="Toggle Light / Dark Theme"
-            onClick={() => void setTheme(theme === 'dark' ? 'light' : 'dark')}
+            icon={ThemeIcon}
+            label={THEME_META[theme].short}
+            title={`Theme: ${THEME_META[theme].label} — click to cycle (Lab Dark / Blueprint Midnight / Studio Light)`}
+            onClick={cycleTheme}
           />
         </div>
       </header>
@@ -374,72 +450,91 @@ export function LayoutShell() {
 
       {/* Main Workbench Area */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Left Navigation & Project Explorer Sidebar */}
-        <aside className="flex w-56 shrink-0 flex-col border-r border-slate-300 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/80">
+        {/* Left Navigation & Project Explorer Sidebar (Collapsible Activity Rail) */}
+        <aside
+          className={`studio-surface-2 flex shrink-0 flex-col border-r transition-all duration-150 ${
+            leftSidebarCollapsed ? 'w-13' : 'w-56'
+          }`}
+        >
           <div className="flex-1 overflow-y-auto p-2 space-y-4">
             <nav aria-label="Primary Workspace" className="space-y-0.5">
-              <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Workspace
-              </div>
+              {!leftSidebarCollapsed && (
+                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Workspace
+                </div>
+              )}
               {PRIMARY_NAV.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
+                  title={item.label}
                   className={({ isActive }) =>
-                    `flex items-center gap-2 rounded px-2 py-1.5 text-xs font-medium transition-colors ${
+                    `flex items-center rounded-md text-xs font-medium transition-colors ${
+                      leftSidebarCollapsed ? 'justify-center p-2' : 'gap-2 px-2 py-1.5'
+                    } ${
                       isActive
-                        ? 'bg-cyan-600/15 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300'
-                        : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800'
+                        ? 'bg-cyan-600/15 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300 shadow-2xs'
+                        : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-white/5'
                     }`
                   }
                 >
-                  <item.icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <item.icon className="h-4 w-4 shrink-0" />
+                  {!leftSidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </NavLink>
               ))}
             </nav>
 
             {/* Portable Project Explorer */}
-            <div className="border-t border-slate-300 pt-3 dark:border-slate-800">
-              <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Project Explorer
-              </div>
-              {activeWorkspace ? (
-                <div className="space-y-1 px-2 text-xs font-mono text-slate-600 dark:text-slate-300">
-                  <div className="truncate font-sans font-semibold text-slate-900 dark:text-slate-100">
-                    {activeWorkspace.project.name}
-                  </div>
-                  <div className="pl-2 text-[11px] opacity-80">├── project.json</div>
-                  <div className="pl-2 text-[11px] opacity-80">├── circuit.json</div>
-                  <div className="pl-2 text-[11px] opacity-80">├── firmware/src/main.cpp</div>
-                  <div className="pl-2 text-[11px] opacity-80">└── simulation/configuration.json</div>
+            {!leftSidebarCollapsed && (
+              <div className="border-t border-slate-300 pt-3 dark:border-slate-700/60">
+                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  Project Explorer
                 </div>
-              ) : (
-                <p className="px-2 text-[11px] text-slate-500">
-                  No active project loaded. Create or open one from Dashboard.
-                </p>
-              )}
-            </div>
-
-            <nav aria-label="System" className="border-t border-slate-300 pt-3 dark:border-slate-800 space-y-0.5">
-              <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                System
+                {activeWorkspace ? (
+                  <div className="space-y-1 px-2 text-xs font-mono text-slate-600 dark:text-slate-300">
+                    <div className="truncate font-sans font-semibold text-slate-900 dark:text-slate-100">
+                      {activeWorkspace.project.name}
+                    </div>
+                    <div className="pl-2 text-[11px] opacity-80">├── project.json</div>
+                    <div className="pl-2 text-[11px] opacity-80">├── circuit.json</div>
+                    <div className="pl-2 text-[11px] opacity-80">├── firmware/src/main.cpp</div>
+                    <div className="pl-2 text-[11px] opacity-80">└── simulation/configuration.json</div>
+                  </div>
+                ) : (
+                  <p className="px-2 text-[11px] text-slate-500">
+                    No active project loaded. Create or open one from Dashboard.
+                  </p>
+                )}
               </div>
+            )}
+
+            <nav
+              aria-label="System"
+              className="border-t border-slate-300 pt-3 dark:border-slate-700/60 space-y-0.5"
+            >
+              {!leftSidebarCollapsed && (
+                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  System
+                </div>
+              )}
               {SECONDARY_NAV.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  title={item.label}
                   className={({ isActive }) =>
-                    `flex items-center gap-2 rounded px-2 py-1.5 text-xs font-medium transition-colors ${
+                    `flex items-center rounded-md text-xs font-medium transition-colors ${
+                      leftSidebarCollapsed ? 'justify-center p-2' : 'gap-2 px-2 py-1.5'
+                    } ${
                       isActive
                         ? 'bg-cyan-600/15 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300'
-                        : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800'
+                        : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-white/5'
                     }`
                   }
                 >
-                  <item.icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <item.icon className="h-4 w-4 shrink-0" />
+                  {!leftSidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </NavLink>
               ))}
             </nav>
@@ -455,7 +550,7 @@ export function LayoutShell() {
           {bottomPanelOpen && (
             <section
               aria-label="Console and Diagnostics"
-              className="flex h-44 shrink-0 flex-col border-t border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900"
+              className="studio-surface flex h-44 shrink-0 flex-col border-t"
             >
               <div className="flex items-center gap-1 border-b border-slate-200 px-3 py-1 dark:border-slate-800">
                 {(
@@ -547,7 +642,7 @@ export function LayoutShell() {
 
         {/* Right Inspector Sidebar */}
         {rightSidebarOpen && (
-          <aside className="flex w-64 shrink-0 flex-col border-l border-slate-300 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/80 overflow-y-auto">
+          <aside className="studio-surface-2 flex w-64 shrink-0 flex-col border-l p-3 text-xs overflow-y-auto">
             <div className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               Inspector
             </div>
@@ -557,7 +652,7 @@ export function LayoutShell() {
       </div>
 
       {/* Bottom Engineering Status Bar */}
-      <footer className="flex h-6 shrink-0 items-center justify-between border-t border-slate-300 bg-slate-200 px-3 text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+      <footer className="studio-surface flex h-6 shrink-0 items-center justify-between border-t px-3 text-[11px] text-slate-600 dark:text-slate-400">
         <div className="flex items-center gap-4">
           <span className="font-medium text-cyan-700 dark:text-cyan-400">
             {activeWorkspace ? activeWorkspace.project.board.fqbn : 'No Board Selected'}
@@ -572,15 +667,21 @@ export function LayoutShell() {
                   ? 'Failed'
                   : 'Idle'}
           </span>
-          <span>Sim: {simState}</span>
+          <span className={simState === 'running' ? 'font-semibold text-emerald-500' : ''}>
+            Sim: {simState}
+          </span>
           <span className="hidden md:inline truncate max-w-md">{statusMessage}</span>
         </div>
         <div className="flex items-center gap-3 font-mono">
+          <span>{THEME_META[theme].label}</span>
           <span>{isNativeRuntime ? 'Tauri Desktop' : 'Web Preview'}</span>
-          <span>v{appInfo?.version ?? '0.1.0'}</span>
+          <span>v{appInfo?.version ?? '1.1.0'}</span>
           <span className="text-emerald-600 dark:text-emerald-400">OFFLINE-READY</span>
         </div>
       </footer>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <ToastStack />
     </div>
   );
 }
@@ -592,6 +693,7 @@ function ToolbarButton({
   onClick,
   disabled,
   highlight,
+  className = '',
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label?: string;
@@ -599,6 +701,7 @@ function ToolbarButton({
   onClick?: () => void;
   disabled?: boolean;
   highlight?: boolean;
+  className?: string;
 }) {
   return (
     <button
@@ -609,8 +712,8 @@ function ToolbarButton({
       className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         highlight
           ? 'bg-cyan-600/15 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300'
-          : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-800'
-      }`}
+          : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-white/10'
+      } ${className}`}
     >
       <Icon className="h-3.5 w-3.5" />
       {label && <span>{label}</span>}
