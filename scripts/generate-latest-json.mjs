@@ -29,9 +29,10 @@ if (!sigFile || !exeFile) {
 }
 
 const signature = fs.readFileSync(path.join(nsisDir, sigFile), 'utf8').trim();
+const githubAssetName = exeFile.replace(/\s+/g, '.');
 const resolvedUrl =
   downloadUrl ??
-  `https://github.com/hengputheaedu-hue/NextGen-Electronics-Studio/releases/download/v${version}/${encodeURIComponent(exeFile)}`;
+  `https://github.com/hengputheaedu-hue/NextGen-Electronics-Studio/releases/download/v${version}/${encodeURIComponent(githubAssetName)}`;
 
 const manifest = {
   version,
