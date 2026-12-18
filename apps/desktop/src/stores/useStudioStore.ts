@@ -109,6 +109,7 @@ export interface StudioStoreState {
   appendLog: (level: StudioLogEntry['level'], source: string, message: string) => void;
   checkForUpdates: () => Promise<void>;
   installAvailableUpdate: () => Promise<void>;
+  dismissUpdateBanner: () => void;
 }
 
 function applyDocumentTheme(theme: ThemeMode) {
@@ -991,14 +992,25 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
         }));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      const friendlyMsg = rawMsg.includes('404') || rawMsg.toLowerCase().includes('fetch')
+        ? `No published update release found yet (or offline). Release feed returned: ${rawMsg}`
+        : rawMsg;
       set((state) => ({
         updateStatus: 'error',
-        updateMessage: msg,
-        logs: [...state.logs, makeLog('warning', 'Updater', `Update check failed: ${msg}`)],
+        updateMessage: friendlyMsg,
+        statusMessage: 'Update check did not find a published release',
+        logs: [...state.logs, makeLog('warning', 'Updater', `Update check failed: ${rawMsg}`)],
       }));
     }
   },
+
+  dismissUpdateBanner: () =>
+    set((s) =>
+      s.updateStatus === 'downloading'
+        ? s
+        : { updateStatus: 'idle', updateMessage: null, updateProgress: null }
+    ),
 
   installAvailableUpdate: async () => {
     const pending = get().availableUpdate;

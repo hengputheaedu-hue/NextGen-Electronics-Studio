@@ -27,6 +27,7 @@ import {
   Redo2,
   Wrench,
   AlertCircle,
+  CheckCircle2,
   Download,
   RefreshCw,
   X,
@@ -87,6 +88,7 @@ export function LayoutShell() {
     appendLog,
     checkForUpdates,
     installAvailableUpdate,
+    dismissUpdateBanner,
   } = useStudioStore();
 
   useEffect(() => {
@@ -289,30 +291,74 @@ export function LayoutShell() {
         </div>
       )}
 
-      {/* One-Click Update Banner */}
-      {(updateStatus === 'available' || updateStatus === 'downloading') && (
-        <div className="flex items-center justify-between border-b border-emerald-500/40 bg-emerald-500/15 px-4 py-1.5 text-xs text-emerald-800 dark:text-emerald-200">
-          <div className="flex items-center gap-3">
-            <Download className="h-4 w-4 shrink-0" />
-            <span>{updateMessage}</span>
-            {updateStatus === 'downloading' && updateProgress?.percent !== null && updateProgress?.percent !== undefined && (
-              <div className="h-1.5 w-32 overflow-hidden rounded-full bg-emerald-950/30">
-                <div
-                  className="h-full bg-emerald-500 transition-all"
-                  style={{ width: `${updateProgress.percent}%` }}
-                />
-              </div>
+      {/* Live Update Status & Progress Banner (All States) */}
+      {updateStatus !== 'idle' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`flex items-center justify-between border-b px-4 py-1.5 text-xs ${
+            updateStatus === 'error'
+              ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200'
+              : updateStatus === 'checking'
+                ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-800 dark:text-cyan-200'
+                : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            {updateStatus === 'checking' && (
+              <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
+            )}
+            {updateStatus === 'up-to-date' && (
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            )}
+            {(updateStatus === 'available' || updateStatus === 'downloading') && (
+              <Download className="h-3.5 w-3.5 shrink-0" />
+            )}
+            {updateStatus === 'error' && (
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="truncate">{updateMessage}</span>
+            {updateStatus === 'downloading' &&
+              updateProgress?.percent !== null &&
+              updateProgress?.percent !== undefined && (
+                <div className="h-1.5 w-36 shrink-0 overflow-hidden rounded-full bg-emerald-950/30">
+                  <div
+                    className="h-full bg-emerald-500 transition-all"
+                    style={{ width: `${updateProgress.percent}%` }}
+                  />
+                </div>
+              )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {updateStatus === 'available' && (
+              <button
+                type="button"
+                onClick={() => void installAvailableUpdate()}
+                className="rounded bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+              >
+                Install Update &amp; Restart
+              </button>
+            )}
+            {updateStatus === 'error' && (
+              <button
+                type="button"
+                onClick={() => void checkForUpdates()}
+                className="rounded border border-amber-500/50 px-2.5 py-0.5 text-[11px] font-medium hover:bg-amber-500/20"
+              >
+                Retry
+              </button>
+            )}
+            {updateStatus !== 'downloading' && (
+              <button
+                type="button"
+                onClick={dismissUpdateBanner}
+                className="rounded p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                aria-label="Dismiss update status"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             )}
           </div>
-          {updateStatus === 'available' && (
-            <button
-              type="button"
-              onClick={() => void installAvailableUpdate()}
-              className="rounded bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
-            >
-              Install Update &amp; Restart
-            </button>
-          )}
         </div>
       )}
 
