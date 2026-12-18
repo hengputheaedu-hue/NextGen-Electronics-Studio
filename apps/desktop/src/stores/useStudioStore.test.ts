@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { FIRMWARE_TEMPLATES } from '../features/firmware/templates';
 import { useStudioStore } from './useStudioStore';
 
 describe('useStudioStore canonical 3D/2D circuit mutations', () => {
@@ -61,5 +62,31 @@ describe('useStudioStore canonical 3D/2D circuit mutations', () => {
     expect(issues.some((i) => i.code === 'POWER_GROUND_SHORT' && i.severity === 'error')).toBe(
       true
     );
+  });
+
+  it('applies every bundled template with both C++ firmware and zero-error circuit wiring', () => {
+    expect(FIRMWARE_TEMPLATES.length).toBeGreaterThanOrEqual(6);
+    for (const tpl of FIRMWARE_TEMPLATES) {
+      useStudioStore.getState().applyFirmwareTemplate(tpl.name, tpl.code, tpl.circuit);
+      const st = useStudioStore.getState();
+      expect(st.activeWorkspace?.firmwareEntryContent).toBe(tpl.code);
+      expect(st.activeWorkspace?.circuit.components.length).toBe(tpl.circuit.components.length);
+      expect(st.activeWorkspace?.circuit.connections.length).toBe(tpl.circuit.connections.length);
+      const errors = st.validationIssues.filter((i) => i.severity === 'error');
+      expect(errors, `Template ${tpl.id} had circuit errors`).toHaveLength(0);
+    }
+
+    // Wire tool custom color applies cleanly
+    useStudioStore.getState().setWireColor('#ef4444');
+    useStudioStore.getState().toggleWireTool(true);
+    expect(useStudioStore.getState().wireToolActive).toBe(true);
+    useStudioStore
+      .getState()
+      .connectPinsDirect(
+        { instanceId: 'mcu-1', pinId: 'D7' },
+        { instanceId: 'mcu-1', pinId: 'D6' }
+      );
+    const lastWire = useStudioStore.getState().activeWorkspace!.circuit.connections.at(-1);
+    expect(lastWire?.color).toBe('#ef4444');
   });
 });

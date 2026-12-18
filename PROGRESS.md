@@ -1,7 +1,7 @@
 # Project Progress — NEXTGEN Electronics Studio
 
 **Last Updated:** 2026-12-18  
-**Current Phase:** `v1.1.0` Release — Split Studio Workbench, Multi-Theme System, Command Palette & Signed Windows Installer Ready
+**Current Phase:** `v1.2.0` Release — Full-Circuit Templates Modal, Photorealistic PCB/3D Hardware Models, ESP32 DevKit v1 & Visible Add Device / Wire Tool UX
 
 ---
 
@@ -19,6 +19,7 @@
 | **Phase 7** | Optional AI Assistant & Local MCP Server | **Complete** | Standalone stdio `@nextgen/mcp-server` (7 Zod-validated tools reusing `@nextgen/*`, strict `--workspace` path guard, 0 shell tools) + Rust Windows Credential Manager keyring + optional Gemini client + diff/confirmation AI Assistant UI. |
 | **Phase 8** | Quality, Security, Perf & Windows Release | **Complete** | Bundled standalone `avr8-worker.mjs` (`96.9 KiB`) inside Tauri resources, `THIRD-PARTY-NOTICES.md`, 25/25 Rust tests, 0 Clippy warnings, 48/48 Vitest tests, zero-mock E2E test, and signed `v1.0.0` Windows NSIS installer + `latest.json`. |
 | **v1.1.0** | Split Studio UX & Multi-Theme Polish | **Complete** | Resizable Split Studio (Code + 3D / 2D / Sim side-by-side with live 3D HUD), 3 synchronized themes (`Lab Dark`, `Blueprint Midnight`, `Studio Light`), `Ctrl+K` Command Palette, collapsible navigation rail, live toast notifications, Dashboard System Readiness strip, and signed `v1.1.0` NSIS update installer. |
+| **v1.2.0** | Realistic Hardware, Templates Gallery & Wiring UX | **Complete** | Viewport-safe Template Gallery Modal with 6 full code + circuit templates & SVG schematic previews, high-DPI procedural PCB silkscreen textures (`Arduino Uno R3`, `ESP32 DevKit v1`, `Breadboard 830`, `HC-SR04`, `SG90`, `Piezo`, glossy LEDs & fluted potentiometer), prominent `+ Add Device` drawer, `Add Wire (W)` tool with color swatches + Quick Pin Connector, and floating `SCHEMATIC` mini-overlay. |
 
 ---
 

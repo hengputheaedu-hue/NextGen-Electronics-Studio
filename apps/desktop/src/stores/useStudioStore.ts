@@ -74,6 +74,8 @@ export interface StudioStoreState {
   selectedInstanceId: string | null;
   selectedConnectionId: string | null;
   wiringFromPin: PinReference | null;
+  wireToolActive: boolean;
+  wireColor: string;
   showPinMarkers: boolean;
   undoStack: CircuitDocument[];
   redoStack: CircuitDocument[];
@@ -121,6 +123,9 @@ export interface StudioStoreState {
   selectComponent: (instanceId: string | null) => void;
   selectConnection: (connectionId: string | null) => void;
   togglePinMarkers: () => void;
+  toggleWireTool: (force?: boolean) => void;
+  setWireColor: (color: string) => void;
+  applyFirmwareTemplate: (name: string, code: string, circuit?: CircuitDocument) => void;
   addComponentToCircuit: (componentId: string, position3d?: Vec3) => CircuitComponentInstance | null;
   moveComponent3d: (instanceId: string, position3d: Vec3, recordUndo?: boolean) => void;
   moveComponent2d: (instanceId: string, position2d: { x: number; y: number }) => void;
@@ -135,7 +140,7 @@ export interface StudioStoreState {
   toggleComponentLock: (instanceId: string) => void;
   removeComponent: (instanceId: string) => void;
   handlePinClick: (pinRef: PinReference) => void;
-  connectPinsDirect: (from: PinReference, to: PinReference) => void;
+  connectPinsDirect: (from: PinReference, to: PinReference, overrideColor?: string) => void;
   cancelWiring: () => void;
   removeConnection: (connectionId: string) => void;
   undoCircuit: () => void;
@@ -308,6 +313,8 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   selectedInstanceId: null,
   selectedConnectionId: null,
   wiringFromPin: null,
+  wireToolActive: false,
+  wireColor: 'auto',
   showPinMarkers: true,
   undoStack: [],
   redoStack: [],
@@ -777,6 +784,75 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
 
   togglePinMarkers: () => set((s) => ({ showPinMarkers: !s.showPinMarkers })),
 
+  toggleWireTool: (force) =>
+    set((s) => {
+      const next = typeof force === 'boolean' ? force : !s.wireToolActive;
+      return {
+        wireToolActive: next,
+        showPinMarkers: next ? true : s.showPinMarkers,
+        wiringFromPin: next ? s.wiringFromPin : null,
+        statusMessage: next
+          ? 'Wire Tool Active — click any pin to start a jumper wire, or use Quick Connect'
+          : 'Select / Move mode active',
+      };
+    }),
+
+  setWireColor: (wireColor) => set({ wireColor }),
+
+  applyFirmwareTemplate: (name, code, circuit) => {
+    const state = get();
+    if (!state.activeWorkspace) return;
+    if (circuit) {
+      const nextCircuit = cloneCircuit(circuit);
+      const validation = validateWithRegistry(nextCircuit);
+      const prevCircuit = cloneCircuit(state.activeWorkspace.circuit);
+      set((s) => ({
+        activeWorkspace: s.activeWorkspace
+          ? {
+              ...s.activeWorkspace,
+              circuit: nextCircuit,
+              firmwareEntryContent: code,
+            }
+          : null,
+        isDirty: true,
+        undoStack: [...s.undoStack.slice(-(MAX_UNDO_HISTORY - 1)), prevCircuit],
+        redoStack: [],
+        validationIssues: validation.issues,
+        netCount: validation.netCount,
+        selectedInstanceId: nextCircuit.components[0]?.instanceId ?? null,
+        selectedConnectionId: null,
+        wiringFromPin: null,
+        statusMessage: `Loaded template "${name}" (code + ${nextCircuit.components.length} parts, ${nextCircuit.connections.length} wires)`,
+        logs: [
+          ...s.logs,
+          makeLog(
+            'info',
+            'Templates',
+            `Applied template "${name}" with firmware + canonical circuit (${nextCircuit.components.length} parts, ${nextCircuit.connections.length} wires).`
+          ),
+        ],
+      }));
+      get().pushToast({
+        level: 'success',
+        title: `Loaded "${name}"`,
+        detail: `${nextCircuit.components.length} devices & ${nextCircuit.connections.length} wires synced to 3D/2D + firmware`,
+      });
+    } else {
+      set((s) => ({
+        activeWorkspace: s.activeWorkspace
+          ? { ...s.activeWorkspace, firmwareEntryContent: code }
+          : null,
+        isDirty: true,
+        statusMessage: `Loaded code template "${name}"`,
+      }));
+      get().pushToast({
+        level: 'info',
+        title: `Inserted code from "${name}"`,
+        detail: 'Existing circuit wiring preserved',
+      });
+    }
+  },
+
   addComponentToCircuit: (componentId, position3d) => {
     const state = get();
     if (!state.activeWorkspace) return null;
@@ -962,7 +1038,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     get().connectPinsDirect(from, pinRef);
   },
 
-  connectPinsDirect: (from, to) => {
+  connectPinsDirect: (from, to, overrideColor) => {
     const state = get();
     if (!state.activeWorkspace) return;
     if (from.instanceId === to.instanceId && from.pinId === to.pinId) return;
@@ -973,6 +1049,11 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     const fromDef = fromInst ? getComponentDefinition(fromInst.componentId) : undefined;
     const fromPinDef = fromDef?.pins.find((p) => p.pinId === from.pinId);
     const pinTypes = fromPinDef?.types ?? ['passive'];
+    const resolvedColor =
+      overrideColor ??
+      (state.wireColor && state.wireColor !== 'auto'
+        ? state.wireColor
+        : getDefaultWireColor(pinTypes));
 
     const connectionId = `wire-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
 
@@ -984,7 +1065,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
             connectionId,
             from,
             to,
-            color: getDefaultWireColor(pinTypes),
+            color: resolvedColor,
             waypoints3d: [],
             signalType: inferSignalType(pinTypes),
           });
@@ -1004,7 +1085,7 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     }));
   },
 
-  cancelWiring: () => set({ wiringFromPin: null, statusMessage: 'Wire mode cancelled' }),
+  cancelWiring: () => set({ wiringFromPin: null, wireToolActive: false, statusMessage: 'Wire mode cancelled' }),
 
   removeConnection: (connectionId) => {
     set((s) => ({

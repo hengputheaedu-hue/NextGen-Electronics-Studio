@@ -14,13 +14,15 @@ describe('@nextgen/component-schema', () => {
   });
 
   it('validates every entry in the canonical MVP_COMPONENT_CATALOG', () => {
-    expect(MVP_COMPONENT_CATALOG.length).toBe(10);
+    expect(MVP_COMPONENT_CATALOG.length).toBeGreaterThanOrEqual(11);
     for (const def of MVP_COMPONENT_CATALOG) {
       const parsed = parseComponentDefinition(def);
       expect(parsed.pins.length).toBeGreaterThanOrEqual(2);
     }
     const uno = getComponentDefinition('mcu.arduino.uno_r3');
     expect(uno?.pins.find((p) => p.pinId === 'D13')?.avrPort).toEqual({ port: 'B', bit: 5 });
+    const esp32 = getComponentDefinition('mcu.espressif.esp32_devkit');
+    expect(esp32?.pins.length).toBe(30);
   });
 
   it('validates a canonical component definition', () => {

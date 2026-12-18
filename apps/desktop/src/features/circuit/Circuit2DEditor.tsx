@@ -1,5 +1,5 @@
 import '@xyflow/react/dist/style.css';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -15,7 +15,7 @@ import {
   type NodeProps,
   type OnNodesChange,
 } from '@xyflow/react';
-import { AlertTriangle, CheckCircle2, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { AlertTriangle, Cable, CheckCircle2, Plus, ShieldAlert, Trash2, X } from 'lucide-react';
 import {
   MVP_COMPONENT_CATALOG,
   getComponentDefinition,
@@ -52,6 +52,16 @@ function summarizeProperties(instance: CircuitComponentInstance): string | null 
   return null;
 }
 
+function get2DHeaderTheme(componentId: string): { bg: string; badge: string } {
+  if (componentId === 'mcu.arduino.uno_r3') return { bg: 'bg-[#006b76] text-white', badge: 'bg-cyan-950/60 text-cyan-200' };
+  if (componentId === 'mcu.espressif.esp32_devkit') return { bg: 'bg-[#141820] text-white', badge: 'bg-amber-500 text-slate-950' };
+  if (componentId.startsWith('sensors.')) return { bg: 'bg-[#1444a3] text-white', badge: 'bg-blue-950/60 text-blue-200' };
+  if (componentId.includes('servo')) return { bg: 'bg-[#2563eb] text-white', badge: 'bg-blue-950/60 text-blue-100' };
+  if (componentId.includes('led')) return { bg: 'bg-rose-700 text-white', badge: 'bg-rose-950/60 text-rose-100' };
+  if (componentId.includes('resistor')) return { bg: 'bg-amber-700 text-white', badge: 'bg-amber-950/60 text-amber-100' };
+  return { bg: 'bg-slate-800 text-white', badge: 'bg-cyan-600 text-white' };
+}
+
 function ElectronicComponentNode({ data, selected }: NodeProps<ElectronicFlowNode>) {
   const { instance, definition, hasError, hasWarning } = data;
   const pins = definition?.pins ?? [];
@@ -60,15 +70,15 @@ function ElectronicComponentNode({ data, selected }: NodeProps<ElectronicFlowNod
     (p) => p.position2d.side === 'right' || p.position2d.side === 'bottom'
   );
   const propSummary = summarizeProperties(instance);
+  const headerTheme = get2DHeaderTheme(instance.componentId);
 
-  // Limit breadboard 2D rows to concise rail + key strips so node remains readable
   const displayLeft = leftPins;
   const displayRight = rightPins;
   const rowCount = Math.max(displayLeft.length, displayRight.length, 1);
 
   return (
     <div
-      className={`min-w-[205px] rounded-lg border-2 bg-white text-slate-900 shadow-md transition-colors dark:bg-slate-900 dark:text-slate-100 ${
+      className={`min-w-[215px] rounded-lg border-2 bg-white text-slate-900 shadow-md transition-colors dark:bg-slate-900 dark:text-slate-100 ${
         hasError
           ? 'border-rose-500 ring-2 ring-rose-500/30'
           : hasWarning
@@ -78,11 +88,11 @@ function ElectronicComponentNode({ data, selected }: NodeProps<ElectronicFlowNod
               : 'border-slate-300 dark:border-slate-700'
       }`}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-2.5 py-1.5 rounded-t-md dark:border-slate-800 dark:bg-slate-950">
+      {/* Hardware-Colored Header */}
+      <div className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-t-md ${headerTheme.bg}`}>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="rounded bg-cyan-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+            <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${headerTheme.badge}`}>
               {instance.label}
             </span>
             <span className="truncate text-xs font-semibold">
@@ -91,7 +101,7 @@ function ElectronicComponentNode({ data, selected }: NodeProps<ElectronicFlowNod
           </div>
         </div>
         {propSummary && (
-          <span className="shrink-0 rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-cyan-300">
+          <span className="shrink-0 rounded bg-black/25 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
             {propSummary}
           </span>
         )}
@@ -107,11 +117,11 @@ function ElectronicComponentNode({ data, selected }: NodeProps<ElectronicFlowNod
                 position={Position.Left}
                 id={pin.pinId}
                 style={{
-                  left: -12,
-                  width: 9,
-                  height: 9,
+                  left: -13,
+                  width: 11,
+                  height: 11,
                   background: getPinColor(pin.types),
-                  border: '1.5px solid #0f172a',
+                  border: '2px solid #0f172a',
                 }}
               />
               <span className="truncate text-slate-700 dark:text-slate-300" title={pin.label}>
@@ -132,11 +142,11 @@ function ElectronicComponentNode({ data, selected }: NodeProps<ElectronicFlowNod
                 position={Position.Right}
                 id={pin.pinId}
                 style={{
-                  right: -12,
-                  width: 9,
-                  height: 9,
+                  right: -13,
+                  width: 11,
+                  height: 11,
                   background: getPinColor(pin.types),
-                  border: '1.5px solid #0f172a',
+                  border: '2px solid #0f172a',
                 }}
               />
             </div>
@@ -175,6 +185,28 @@ export function Circuit2DEditor() {
     removeComponent,
     removeConnection,
   } = useStudioStore();
+
+  const [showPalette, setShowPalette] = useState(true);
+  const [showQuickWire, setShowQuickWire] = useState(false);
+  const [quickFrom, setQuickFrom] = useState('');
+  const [quickTo, setQuickTo] = useState('');
+
+  const allPinOptions = useMemo(() => {
+    if (!activeWorkspace) return [];
+    const opts: Array<{ value: string; label: string }> = [];
+    for (const comp of activeWorkspace.circuit.components) {
+      if (comp.componentId.startsWith('breadboard.')) continue;
+      const def = getComponentDefinition(comp.componentId);
+      if (!def) continue;
+      for (const pin of def.pins) {
+        opts.push({
+          value: `${comp.instanceId}::${pin.pinId}`,
+          label: `${comp.label} · ${pin.label}`,
+        });
+      }
+    }
+    return opts;
+  }, [activeWorkspace]);
 
   const errorInstanceIds = useMemo(() => {
     const s = new Set<string>();
@@ -282,44 +314,92 @@ export function Circuit2DEditor() {
   const errorCount = validationIssues.filter((i) => i.severity === 'error').length;
   const warningCount = validationIssues.filter((i) => i.severity === 'warning').length;
 
+  const handleQuickWire = () => {
+    if (!quickFrom || !quickTo || quickFrom === quickTo) return;
+    const [fi, fp] = quickFrom.split('::');
+    const [ti, tp] = quickTo.split('::');
+    if (fi && fp && ti && tp) {
+      connectPinsDirect({ instanceId: fi, pinId: fp }, { instanceId: ti, pinId: tp });
+      setQuickFrom('');
+      setQuickTo('');
+    }
+  };
+
   return (
-    <div className="flex h-full min-h-[460px] gap-3">
-      {/* Left 2D Component Palette */}
-      <div className="flex w-52 shrink-0 flex-col rounded-lg border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-        <div className="border-b border-slate-200 px-3 py-2 dark:border-slate-800">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-            Add Component
-          </div>
-          <div className="text-[10px] text-slate-500">Syncs live with 3D Lab</div>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
-          {MVP_COMPONENT_CATALOG.map((comp) => (
-            <div
-              key={comp.id}
-              className="flex items-center justify-between gap-1 rounded border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-950"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-xs font-semibold">{comp.name}</div>
-                <div className="font-mono text-[10px] text-slate-500">{comp.pins.length} pins</div>
+    <div className="flex h-full min-h-[460px] gap-2.5">
+      {/* Left 2D Add Device Palette (collapsible) */}
+      {showPalette && (
+        <div className="studio-surface flex w-56 shrink-0 flex-col rounded-lg border overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+                Add Devices
               </div>
-              <button
-                type="button"
-                onClick={() => addComponentToCircuit(comp.id)}
-                title={`Add ${comp.name}`}
-                className="rounded bg-cyan-600/15 p-1 text-cyan-700 hover:bg-cyan-600 hover:text-white dark:text-cyan-300"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+              <div className="text-[10px] text-slate-500">Syncs live with 3D Lab</div>
             </div>
-          ))}
+            <button
+              type="button"
+              onClick={() => setShowPalette(false)}
+              className="rounded p-1 text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+              aria-label="Hide device sidebar"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+            {MVP_COMPONENT_CATALOG.map((comp) => (
+              <div
+                key={comp.id}
+                className="flex items-center justify-between gap-1 rounded border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-950"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold">{comp.name}</div>
+                  <div className="font-mono text-[10px] text-slate-500">{comp.pins.length} pins</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => addComponentToCircuit(comp.id)}
+                  title={`Add ${comp.name}`}
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded bg-cyan-600 px-1.5 py-1 text-[10px] font-semibold text-white hover:bg-cyan-500"
+                >
+                  <Plus className="h-3 w-3" />
+                  Add
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main React Flow 2D Schematic Canvas */}
-      <div className="flex min-w-0 flex-1 flex-col rounded-lg border border-slate-300 bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-950">
-        {/* Validation Summary Bar */}
+      <div className="studio-surface flex min-w-0 flex-1 flex-col rounded-lg border overflow-hidden">
+        {/* Validation & Action Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+            <button
+              type="button"
+              onClick={() => setShowPalette((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-sans text-[11px] font-semibold ${
+                showPalette
+                  ? 'bg-cyan-600 text-white'
+                  : 'bg-cyan-500/15 text-cyan-700 hover:bg-cyan-600 hover:text-white dark:text-cyan-300'
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Device
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowQuickWire((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-sans text-[11px] font-semibold ${
+                showQuickWire
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-600 hover:text-white dark:text-emerald-300'
+              }`}
+            >
+              <Cable className="h-3.5 w-3.5" />
+              Add Wire
+            </button>
             <span>Nets: {netCount}</span>
             <span>Wires: {activeWorkspace.circuit.connections.length}</span>
             {errorCount === 0 && warningCount === 0 ? (
@@ -357,10 +437,49 @@ export function Circuit2DEditor() {
               </button>
             )}
             <span className="text-[11px] text-slate-500">
-              Drag between pin dots to wire
+              Drag between colored pin dots to wire
             </span>
           </div>
         </div>
+
+        {showQuickWire && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px]">
+            <span className="font-semibold text-amber-700 dark:text-amber-300">Quick Wire:</span>
+            <select
+              value={quickFrom}
+              onChange={(e) => setQuickFrom(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[10px] dark:border-slate-700 dark:bg-slate-950"
+            >
+              <option value="">From pin...</option>
+              {allPinOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <span>→</span>
+            <select
+              value={quickTo}
+              onChange={(e) => setQuickTo(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[10px] dark:border-slate-700 dark:bg-slate-950"
+            >
+              <option value="">To pin...</option>
+              {allPinOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleQuickWire}
+              disabled={!quickFrom || !quickTo || quickFrom === quickTo}
+              className="rounded bg-emerald-600 px-2.5 py-0.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+            >
+              Connect
+            </button>
+          </div>
+        )}
 
         <div className="min-h-0 flex-1">
           <ReactFlow

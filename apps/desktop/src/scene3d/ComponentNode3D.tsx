@@ -11,6 +11,7 @@ interface ComponentNode3DProps {
   instance: CircuitComponentInstance;
   selected: boolean;
   showPinMarkers: boolean;
+  wireToolActive?: boolean;
   wiringFromPin: PinReference | null;
   simPeripheralState?: Record<string, number | boolean | string>;
   pin13High?: boolean;
@@ -25,6 +26,7 @@ export function ComponentNode3D({
   instance,
   selected,
   showPinMarkers,
+  wireToolActive = false,
   wiringFromPin,
   simPeripheralState,
   pin13High,
@@ -102,14 +104,15 @@ export function ComponentNode3D({
         </mesh>
       )}
 
-      {/* Interactive Pin Anchors */}
-      {showPinMarkers &&
+      {/* Interactive Pin Anchors (enlarged & glowing when Wire Tool is active) */}
+      {(showPinMarkers || wireToolActive) &&
         def?.pins.map((pin) => {
           const isWireSource =
             wiringFromPin?.instanceId === instance.instanceId &&
             wiringFromPin?.pinId === pin.pinId;
           const isHovered = hoveredPin === pin.pinId;
           const baseColor = getPinColor(pin.types);
+          const radius = isWireSource || isHovered ? 1.4 : wireToolActive ? 1.08 : 0.76;
 
           return (
             <group key={pin.pinId} position={pin.position3d}>
@@ -128,11 +131,11 @@ export function ComponentNode3D({
                   setHoveredPin((curr) => (curr === pin.pinId ? null : curr));
                 }}
               >
-                <sphereGeometry args={[isWireSource || isHovered ? 1.15 : 0.72, 12, 12]} />
+                <sphereGeometry args={[radius, 14, 14]} />
                 <meshStandardMaterial
                   color={isWireSource ? '#22d3ee' : baseColor}
-                  emissive={isWireSource || isHovered ? '#22d3ee' : '#000000'}
-                  emissiveIntensity={isWireSource || isHovered ? 0.9 : 0}
+                  emissive={isWireSource || isHovered ? '#22d3ee' : wireToolActive ? baseColor : '#000000'}
+                  emissiveIntensity={isWireSource || isHovered ? 1.15 : wireToolActive ? 0.55 : 0}
                 />
               </mesh>
 

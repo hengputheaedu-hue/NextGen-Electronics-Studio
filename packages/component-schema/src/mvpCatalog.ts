@@ -184,6 +184,77 @@ function makeBreadboardPins(): PinDefinition[] {
   return pins;
 }
 
+function makeEsp32DevKitPins(): PinDefinition[] {
+  const pins: PinDefinition[] = [];
+  const headerY = 9.8;
+  const leftZ = -11.43;
+  const rightZ = 11.43;
+
+  const leftRow: Array<{ pinId: string; label: string; types: PinDefinition['types']; v?: number }> = [
+    { pinId: 'EN', label: 'EN', types: ['digital'], v: 3.3 },
+    { pinId: 'VP', label: 'GPIO36/VP', types: ['analog', 'digital'], v: 3.3 },
+    { pinId: 'VN', label: 'GPIO39/VN', types: ['analog', 'digital'], v: 3.3 },
+    { pinId: 'D34', label: 'GPIO34', types: ['analog', 'digital'], v: 3.3 },
+    { pinId: 'D35', label: 'GPIO35', types: ['analog', 'digital'], v: 3.3 },
+    { pinId: 'D32', label: 'GPIO32', types: ['analog', 'digital', 'pwm'], v: 3.3 },
+    { pinId: 'D33', label: 'GPIO33', types: ['analog', 'digital', 'pwm'], v: 3.3 },
+    { pinId: 'D25', label: 'GPIO25', types: ['analog', 'digital', 'pwm'], v: 3.3 },
+    { pinId: 'D26', label: 'GPIO26', types: ['analog', 'digital', 'pwm'], v: 3.3 },
+    { pinId: 'D27', label: 'GPIO27', types: ['analog', 'digital', 'pwm'], v: 3.3 },
+    { pinId: 'D14', label: 'GPIO14', types: ['digital', 'pwm'], v: 3.3 },
+    { pinId: 'D12', label: 'GPIO12', types: ['digital', 'pwm'], v: 3.3 },
+    { pinId: 'D13', label: 'GPIO13', types: ['digital', 'pwm'], v: 3.3 },
+    { pinId: 'GND_L', label: 'GND', types: ['ground'], v: 0 },
+    { pinId: 'VIN', label: 'VIN (5V)', types: ['power_in'], v: 5.0 },
+  ];
+
+  leftRow.forEach((p, idx) => {
+    pins.push({
+      pinId: p.pinId,
+      label: p.label,
+      types: p.types,
+      nominalVoltage: p.v ?? 3.3,
+      maxVoltage: p.pinId === 'VIN' ? 5.5 : 3.6,
+      maxCurrentMa: p.types.includes('ground') ? 250 : 40,
+      position3d: [-17.78 + idx * 2.54, headerY, leftZ],
+      position2d: { x: 0, y: 16 + idx * 17, side: 'left' },
+    });
+  });
+
+  const rightRow: Array<{ pinId: string; label: string; types: PinDefinition['types']; v?: number }> = [
+    { pinId: 'D23', label: 'GPIO23/MOSI', types: ['digital', 'spi_mosi'], v: 3.3 },
+    { pinId: 'D22', label: 'GPIO22/SCL', types: ['digital', 'i2c_scl'], v: 3.3 },
+    { pinId: 'TX0', label: 'TX0/GPIO1', types: ['digital', 'uart_tx'], v: 3.3 },
+    { pinId: 'RX0', label: 'RX0/GPIO3', types: ['digital', 'uart_rx'], v: 3.3 },
+    { pinId: 'D21', label: 'GPIO21/SDA', types: ['digital', 'i2c_sda'], v: 3.3 },
+    { pinId: 'D19', label: 'GPIO19/MISO', types: ['digital', 'spi_miso'], v: 3.3 },
+    { pinId: 'D18', label: 'GPIO18/SCK', types: ['digital', 'spi_sck'], v: 3.3 },
+    { pinId: 'D5', label: 'GPIO5/SS', types: ['digital', 'spi_ss'], v: 3.3 },
+    { pinId: 'TX2', label: 'GPIO17/TX2', types: ['digital', 'uart_tx'], v: 3.3 },
+    { pinId: 'RX2', label: 'GPIO16/RX2', types: ['digital', 'uart_rx'], v: 3.3 },
+    { pinId: 'D4', label: 'GPIO4', types: ['digital', 'pwm'], v: 3.3 },
+    { pinId: 'D2', label: 'GPIO2 (LED)', types: ['digital', 'pwm'], v: 3.3 },
+    { pinId: 'D15', label: 'GPIO15', types: ['digital', 'pwm'], v: 3.3 },
+    { pinId: 'GND_R', label: 'GND', types: ['ground'], v: 0 },
+    { pinId: '3V3', label: '3.3V', types: ['power_out'], v: 3.3 },
+  ];
+
+  rightRow.forEach((p, idx) => {
+    pins.push({
+      pinId: p.pinId,
+      label: p.label,
+      types: p.types,
+      nominalVoltage: p.v ?? 3.3,
+      maxVoltage: 3.6,
+      maxCurrentMa: p.types.includes('power_out') ? 500 : 40,
+      position3d: [-17.78 + idx * 2.54, headerY, rightZ],
+      position2d: { x: 220, y: 16 + idx * 17, side: 'right' },
+    });
+  });
+
+  return pins;
+}
+
 export const MVP_COMPONENT_CATALOG: readonly ComponentDefinition[] = [
   {
     schemaVersion: '1.0.0',
@@ -690,6 +761,43 @@ export const MVP_COMPONENT_CATALOG: readonly ComponentDefinition[] = [
     icon: 'radar',
     documentation: 'Send >=10 us HIGH on TRIG; read ECHO pulseIn() duration divided by 58 for cm.',
     simulationModelRef: 'models/hc-sr04',
+  },
+  {
+    schemaVersion: '1.0.0',
+    id: 'mcu.espressif.esp32_devkit',
+    name: 'ESP32 DevKit v1 (30-Pin)',
+    category: 'microcontrollers',
+    description:
+      'Dual-core 240 MHz 3.3V Wi-Fi & Bluetooth BLE development board (ESP-WROOM-32) with USB-C, 30 gold pin headers, and onboard GPIO2 blue LED.',
+    manufacturer: 'Espressif Systems',
+    modelNumber: 'ESP32-WROOM-32',
+    capabilityStatus: 'VISUAL_ONLY',
+    capabilityNotes:
+      'Full 3D hardware & 2D schematic pinout ready. External Espressif QEMU execution requires QEMU installation.',
+    supportedEngines: ['qemu-esp32'],
+    toolchainTarget: {
+      fqbn: 'esp32:esp32:esp32',
+      architecture: 'xtensa',
+      mcu: 'esp32',
+      clockHz: 240_000_000,
+    },
+    electrical: {
+      operatingVoltage: 3.3,
+      minVoltage: 3.0,
+      maxVoltage: 3.6,
+      maxCurrentMa: 500,
+    },
+    defaultProperties: {},
+    pins: makeEsp32DevKitPins(),
+    model3d: {
+      path: 'procedural://esp32-devkit-v1',
+      scale: [1, 1, 1],
+      dimensionsMm: [55.0, 12.5, 28.0],
+      isPlaceholder: false,
+    },
+    icon: 'cpu',
+    documentation:
+      '3.3V logic microcontroller. Connect LEDs via 220 Ω resistor to GPIO2 or GPIO4. Do not apply 5V directly to GPIO pins.',
   },
 ];
 

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Columns2, FileCode2, GitFork, Terminal } from 'lucide-react';
+import { BookOpen, Box, Columns2, FileCode2, GitFork, Terminal } from 'lucide-react';
 import { Lab3DWorkspace } from '../../scene3d/Lab3DWorkspace';
 import { Circuit2DEditor } from '../circuit/Circuit2DEditor';
 import { FirmwareIDEWorkspace } from '../firmware/FirmwareIDEWorkspace';
+import { TemplateGalleryModal } from '../firmware/TemplateGalleryModal';
 import { SimulationDebuggerWorkspace } from '../simulation/SimulationDebuggerWorkspace';
 import { useStudioStore } from '../../stores/useStudioStore';
 
@@ -54,6 +55,7 @@ export function SplitStudioWorkspace({
     selectFirmwareFile,
     createFirmwareFile,
     updateFirmwareEntryContent,
+    applyFirmwareTemplate,
     saveActiveProject,
     compileActiveFirmware,
     setSimMode,
@@ -69,6 +71,7 @@ export function SplitStudioWorkspace({
 
   const [layout, setLayout] = useState<SplitLayoutMode>(initialLayout);
   const [splitPercent, setSplitPercent] = useState<number>(46);
+  const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
 
@@ -136,6 +139,9 @@ export function SplitStudioWorkspace({
       onSelectFile={(p) => void selectFirmwareFile(p)}
       onCreateFile={(name) => void createFirmwareFile(name)}
       onChangeCode={updateFirmwareEntryContent}
+      onApplyTemplate={(tpl, includeCircuit) =>
+        applyFirmwareTemplate(tpl.name, tpl.code, includeCircuit ? tpl.circuit : undefined)
+      }
       onSave={() => void saveActiveProject()}
       onCompile={() => void compileActiveFirmware()}
       onSendSerial={(text) => void sendSerialInput(text)}
@@ -188,6 +194,15 @@ export function SplitStudioWorkspace({
           <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             {activeWorkspace.circuit.components.length} parts • {activeWorkspace.circuit.connections.length} wires
           </span>
+          <button
+            type="button"
+            onClick={() => setTemplateGalleryOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 transition hover:bg-cyan-500/20 dark:text-cyan-300"
+            title="Load a sample template with both C++ code and pre-wired circuit diagram"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Templates (Code + Circuit)
+          </button>
         </div>
 
         <div
@@ -260,6 +275,14 @@ export function SplitStudioWorkspace({
           </div>
         )}
       </div>
+      <TemplateGalleryModal
+        open={templateGalleryOpen}
+        lightMode={theme === 'light'}
+        onClose={() => setTemplateGalleryOpen(false)}
+        onApplyTemplate={(tpl, includeCircuit) =>
+          applyFirmwareTemplate(tpl.name, tpl.code, includeCircuit ? tpl.circuit : undefined)
+        }
+      />
     </div>
   );
 }

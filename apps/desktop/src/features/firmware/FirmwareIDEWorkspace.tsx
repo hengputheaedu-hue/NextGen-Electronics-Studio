@@ -4,7 +4,6 @@ import {
   AlertCircle,
   AlertTriangle,
   BookOpen,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -21,11 +20,11 @@ import {
   Terminal,
   Trash2,
   WifiOff,
-  X,
   XCircle,
 } from 'lucide-react';
 import { initOfflineMonaco, monaco } from './monacoSetup';
-import { FIRMWARE_TEMPLATES, type FirmwareTemplate } from './templates';
+import type { FirmwareTemplate } from './templates';
+import { TemplateGalleryModal } from './TemplateGalleryModal';
 
 // Ensure Monaco offline worker & loader configuration runs before any Editor instance mounts.
 initOfflineMonaco();
@@ -62,6 +61,7 @@ export interface FirmwareIDEWorkspaceProps {
   onSelectFile: (relativePath: string) => void;
   onCreateFile: (fileName: string) => void;
   onChangeCode: (value: string) => void;
+  onApplyTemplate?: (template: FirmwareTemplate, includeCircuit: boolean) => void;
   onSave: () => void;
   onCompile: () => void;
   onSendSerial: (text: string) => void;
@@ -149,6 +149,7 @@ export function FirmwareIDEWorkspace({
   onSelectFile,
   onCreateFile,
   onChangeCode,
+  onApplyTemplate,
   onSave,
   onCompile,
   onSendSerial,
@@ -159,15 +160,13 @@ export function FirmwareIDEWorkspace({
   onSaveRef.current = onSave;
 
   const serialLogRef = useRef<HTMLPreElement | null>(null);
-  const templateMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [editorReady, setEditorReady] = useState(false);
   const [bottomTab, setBottomTab] = useState<BottomInspectorTab>('build');
   const [bottomCollapsed, setBottomCollapsed] = useState(false);
 
-  // Template dropdown + inline confirmation state
-  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
-  const [pendingTemplate, setPendingTemplate] = useState<FirmwareTemplate | null>(null);
+  // Viewport-safe Template Gallery Modal
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
 
   // Inline "+ New File" creation state
   const [isCreatingFile, setIsCreatingFile] = useState(false);
@@ -203,21 +202,6 @@ export function FirmwareIDEWorkspace({
   const sortedFiles = useMemo(() => {
     return [...files].sort((a, b) => a.relativePath.localeCompare(b.relativePath));
   }, [files]);
-
-  // Close template dropdown on outside click
-  useEffect(() => {
-    if (!templateMenuOpen) return;
-    const handlePointerDown = (event: MouseEvent) => {
-      if (
-        templateMenuRef.current &&
-        !templateMenuRef.current.contains(event.target as Node)
-      ) {
-        setTemplateMenuOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', handlePointerDown);
-    return () => window.removeEventListener('mousedown', handlePointerDown);
-  }, [templateMenuOpen]);
 
   // Auto-scroll serial output when new data arrives
   useEffect(() => {
@@ -336,15 +320,12 @@ export function FirmwareIDEWorkspace({
     setIsCreatingFile(false);
   };
 
-  const handleSelectTemplate = (template: FirmwareTemplate) => {
-    setTemplateMenuOpen(false);
-    setPendingTemplate(template);
-  };
-
-  const handleConfirmTemplateApply = () => {
-    if (!pendingTemplate) return;
-    onChangeCode(pendingTemplate.code);
-    setPendingTemplate(null);
+  const handleApplyTemplate = (template: FirmwareTemplate, includeCircuit: boolean) => {
+    if (onApplyTemplate) {
+      onApplyTemplate(template, includeCircuit);
+    } else {
+      onChangeCode(template.code);
+    }
   };
 
   const handleSendSerialSubmit = (e: React.FormEvent) => {
@@ -383,54 +364,16 @@ export function FirmwareIDEWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* Templates Dropdown */}
-          <div className="relative" ref={templateMenuRef}>
-            <button
-              type="button"
-              onClick={() => setTemplateMenuOpen((open) => !open)}
-              className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              title="Insert an authentic Arduino Uno firmware template"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-cyan-500" />
-              Templates
-              <ChevronDown className="h-3 w-3 opacity-70" />
-            </button>
-
-            {templateMenuOpen && (
-              <div className="absolute right-0 z-30 mt-1.5 w-80 rounded-lg border border-slate-300 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-                <div className="border-b border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
-                  Arduino Uno C++ Templates
-                </div>
-                <div className="mt-1 space-y-1">
-                  {FIRMWARE_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => handleSelectTemplate(tpl)}
-                      className="w-full rounded-md px-2.5 py-2 text-left transition hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                        {tpl.name}
-                      </div>
-                      <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                        {tpl.description}
-                      </p>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {tpl.recommendedPins.map((pinHint) => (
-                          <span
-                            key={pinHint}
-                            className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-cyan-300"
-                          >
-                            {pinHint}
-                          </span>
-                        ))}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Templates Gallery Button (viewport-safe modal with code + circuit diagram) */}
+          <button
+            type="button"
+            onClick={() => setTemplateModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-500/20 dark:text-cyan-300"
+            title="Browse interactive templates with C++ code and circuit diagrams"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Templates
+          </button>
 
           {/* Save Button */}
           <button
@@ -488,38 +431,6 @@ export function FirmwareIDEWorkspace({
           </span>
         </div>
       </div>
-
-      {/* Inline Template Replacement Confirmation Banner */}
-      {pendingTemplate && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
-            <span>
-              Replace contents of <strong className="font-mono">{activeFileName}</strong> with
-              template <strong>{pendingTemplate.name}</strong>? Unsaved edits in this buffer will be
-              overwritten.
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleConfirmTemplateApply}
-              className="inline-flex items-center gap-1 rounded bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-500"
-            >
-              <Check className="h-3.5 w-3.5" />
-              Replace Code
-            </button>
-            <button
-              type="button"
-              onClick={() => setPendingTemplate(null)}
-              className="inline-flex items-center gap-1 rounded border border-amber-500/40 px-2.5 py-1 text-xs font-medium hover:bg-amber-500/15"
-            >
-              <X className="h-3.5 w-3.5" />
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Main Split Body: Left File Explorer + Center Monaco & Bottom Build/Serial Panel */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -937,6 +848,13 @@ export function FirmwareIDEWorkspace({
           </section>
         </div>
       </div>
+
+      <TemplateGalleryModal
+        open={templateModalOpen}
+        lightMode={theme === 'light'}
+        onClose={() => setTemplateModalOpen(false)}
+        onApplyTemplate={handleApplyTemplate}
+      />
     </div>
   );
 }
