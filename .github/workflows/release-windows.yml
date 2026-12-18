@@ -47,8 +47,13 @@ jobs:
 
           $exists = $false
           try {
-            gh release view $tag --repo "${{ github.repository }}" 2>$null | Out-Null
-            if ($LASTEXITCODE -eq 0) { $exists = $true }
+            $headers = @{
+              Authorization = "Bearer $env:GH_TOKEN"
+              Accept = "application/vnd.github+json"
+              "User-Agent" = "nextgen-release-workflow"
+            }
+            Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" -Headers $headers -Method Get | Out-Null
+            $exists = $true
           } catch {
             $exists = $false
           }
@@ -62,6 +67,7 @@ jobs:
             Write-Output "should_release=true" >> $env:GITHUB_OUTPUT
             Write-Output "release_exists=$($exists.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           }
+          $global:LASTEXITCODE = 0
 
       - name: Verify Tauri signing secret is configured
         if: steps.meta.outputs.should_release == 'true'
@@ -161,12 +167,14 @@ jobs:
             Write-Host "Creating and publishing GitHub Release $tag..."
             if ([string]::IsNullOrWhiteSpace($env:CUSTOM_NOTES)) {
               gh release create $tag $exe.FullName $latestJson `
+                --target "${{ github.sha }}" `
                 --title "NEXTGEN Electronics Studio $tag" `
                 --generate-notes `
                 --latest `
                 --repo "${{ github.repository }}"
             } else {
               gh release create $tag $exe.FullName $latestJson `
+                --target "${{ github.sha }}" `
                 --title "NEXTGEN Electronics Studio $tag" `
                 --notes "$env:CUSTOM_NOTES" `
                 --latest `
