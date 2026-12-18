@@ -1,7 +1,7 @@
 # Project Progress — NEXTGEN Electronics Studio
 
 **Last Updated:** 2026-12-18  
-**Current Phase:** `v1.2.0` Release — Full-Circuit Templates Modal, Photorealistic PCB/3D Hardware Models, ESP32 DevKit v1 & Visible Add Device / Wire Tool UX
+**Current Phase:** `v1.3.0` Release — Working Electrically-Active Breadboard (96 Tie-Points + Strip Continuity), Photorealistic DuPont 3D Jumper Wires & Live Elastic Wire Preview
 
 ---
 
@@ -20,6 +20,7 @@
 | **Phase 8** | Quality, Security, Perf & Windows Release | **Complete** | Bundled standalone `avr8-worker.mjs` (`96.9 KiB`) inside Tauri resources, `THIRD-PARTY-NOTICES.md`, 25/25 Rust tests, 0 Clippy warnings, 48/48 Vitest tests, zero-mock E2E test, and signed `v1.0.0` Windows NSIS installer + `latest.json`. |
 | **v1.1.0** | Split Studio UX & Multi-Theme Polish | **Complete** | Resizable Split Studio (Code + 3D / 2D / Sim side-by-side with live 3D HUD), 3 synchronized themes (`Lab Dark`, `Blueprint Midnight`, `Studio Light`), `Ctrl+K` Command Palette, collapsible navigation rail, live toast notifications, Dashboard System Readiness strip, and signed `v1.1.0` NSIS update installer. |
 | **v1.2.0** | Realistic Hardware, Templates Gallery & Wiring UX | **Complete** | Viewport-safe Template Gallery Modal with 6 full code + circuit templates & SVG schematic previews, high-DPI procedural PCB silkscreen textures (`Arduino Uno R3`, `ESP32 DevKit v1`, `Breadboard 830`, `HC-SR04`, `SG90`, `Piezo`, glossy LEDs & fluted potentiometer), prominent `+ Add Device` drawer, `Add Wire (W)` tool with color swatches + Quick Pin Connector, and floating `SCHEMATIC` mini-overlay. |
+| **v1.3.0** | Active Breadboard Continuity & Detailed 3D DuPont Wiring | **Complete** | 96 exact-pitch breadboard tie-points (6 taps/power rail + 3 vertical holes/strip on 12 columns), real vertical strip & horizontal rail Union-Find continuity in `@nextgen/circuit-schema` & `avr8js` simulation worker, glowing breadboard bus highlight bar on hover, detailed 3D square DuPont connectors with gold contact pins & strain-relief collars, vertical-entry glossy jumper cables, live elastic wire preview, and default Blink circuit routed through the breadboard. |
 
 ---
 

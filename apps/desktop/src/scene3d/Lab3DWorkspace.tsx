@@ -19,7 +19,7 @@ import {
   getComponentDefinition,
   type ComponentCategory,
 } from '@nextgen/component-schema';
-import type { CircuitDocument } from '@nextgen/circuit-schema';
+import type { CircuitDocument, PinReference } from '@nextgen/circuit-schema';
 import { CapabilityBadge } from '../components/CapabilityBadge';
 import { MiniSchematicSvg } from '../features/firmware/MiniSchematicSvg';
 import { useStudioStore } from '../stores/useStudioStore';
@@ -135,6 +135,7 @@ export function Lab3DWorkspace({ compact = false }: { compact?: boolean } = {}) 
   } = useStudioStore();
 
   const [isDraggingComponent, setIsDraggingComponent] = useState(false);
+  const [hoveredPin, setHoveredPin] = useState<PinReference | null>(null);
   const [showPalette, setShowPalette] = useState(!compact);
   const [showMiniSchematic, setShowMiniSchematic] = useState(true);
   const [deviceSearch, setDeviceSearch] = useState('');
@@ -164,12 +165,11 @@ export function Lab3DWorkspace({ compact = false }: { compact?: boolean } = {}) 
     });
   }, [deviceCategory, deviceSearch]);
 
-  // Flat list of all connectable pins in the current circuit for Quick Pin-to-Pin Wire Connector
+  // Flat list of all connectable pins (including breadboard rails & strips!) for Quick Pin Connector
   const allPinOptions = useMemo(() => {
     if (!activeWorkspace) return [];
     const opts: Array<{ value: string; label: string; instanceId: string; pinId: string }> = [];
     for (const comp of activeWorkspace.circuit.components) {
-      if (comp.componentId.startsWith('breadboard.')) continue;
       const def = getComponentDefinition(comp.componentId);
       if (!def) continue;
       for (const pin of def.pins) {
@@ -673,14 +673,18 @@ export function Lab3DWorkspace({ compact = false }: { compact?: boolean } = {}) 
                   setIsDraggingComponent(false);
                 }}
                 onPinClick={handlePinClick}
+                onPinHover={setHoveredPin}
               />
             ))}
 
-            {/* Canonical 3D Jumper Wires */}
+            {/* Canonical 3D Jumper Wires + Live Elastic Preview */}
             <WireLayer3D
               components={circuit.components}
               connections={circuit.connections}
               selectedConnectionId={selectedConnectionId}
+              wiringFromPin={wiringFromPin}
+              hoveredPin={hoveredPin}
+              activeWireColor={wireColor}
               onSelectConnection={selectConnection}
             />
           </Canvas>

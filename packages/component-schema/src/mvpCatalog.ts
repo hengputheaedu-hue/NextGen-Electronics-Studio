@@ -122,61 +122,93 @@ function makeUnoPins(): PinDefinition[] {
 
 function makeBreadboardPins(): PinDefinition[] {
   const pins: PinDefinition[] = [];
-  const topY = 9.8;
+  const topY = 9.65;
 
-  // Power rail terminals (left, center, right taps)
-  const railXs = [-68.58, 0, 68.58];
+  // 6 evenly spaced taps per horizontal power rail aligned to exact Breadboard830_3D hole coordinates
+  // Power rail hole X formula: -68.58 + g * 15.24 + i * 2.54
+  const railXs = [-68.58, -38.1, -7.62, 7.62, 38.1, 68.58];
   railXs.forEach((x, idx) => {
+    const tap = idx + 1;
     pins.push(
       {
-        pinId: `RAIL_TOP_POS_${idx + 1}`,
-        label: `+5V Rail T${idx + 1}`,
+        pinId: `RAIL_TOP_POS_${tap}`,
+        label: `+5V Rail Top #${tap}`,
         types: ['passive'],
         position3d: [x, topY, -22.86],
-        position2d: { x: 40 + idx * 80, y: 0, side: 'top' },
+        position2d: { x: 24 + idx * 38, y: 0, side: 'top' },
       },
       {
-        pinId: `RAIL_TOP_NEG_${idx + 1}`,
-        label: `GND Rail T${idx + 1}`,
+        pinId: `RAIL_TOP_NEG_${tap}`,
+        label: `GND Rail Top #${tap}`,
         types: ['passive'],
         position3d: [x, topY, -20.32],
-        position2d: { x: 40 + idx * 80, y: 20, side: 'top' },
+        position2d: { x: 24 + idx * 38, y: 18, side: 'top' },
       },
       {
-        pinId: `RAIL_BOT_POS_${idx + 1}`,
-        label: `+5V Rail B${idx + 1}`,
+        pinId: `RAIL_BOT_POS_${tap}`,
+        label: `+5V Rail Bot #${tap}`,
         types: ['passive'],
         position3d: [x, topY, 20.32],
-        position2d: { x: 40 + idx * 80, y: 120, side: 'bottom' },
+        position2d: { x: 24 + idx * 38, y: 120, side: 'bottom' },
       },
       {
-        pinId: `RAIL_BOT_NEG_${idx + 1}`,
-        label: `GND Rail B${idx + 1}`,
+        pinId: `RAIL_BOT_NEG_${tap}`,
+        label: `GND Rail Bot #${tap}`,
         types: ['passive'],
         position3d: [x, topY, 22.86],
-        position2d: { x: 40 + idx * 80, y: 140, side: 'bottom' },
+        position2d: { x: 24 + idx * 38, y: 138, side: 'bottom' },
       }
     );
   });
 
-  // Representative 12 columns across top (row e) & bottom (row f) strips at 10.16mm spacing (4x 2.54mm)
+  // 12 working columns (5, 10, ..., 60), each with 3 vertical tie-points on top (rows a, c, e)
+  // and 3 vertical tie-points on bottom (rows f, h, j) aligned to exact breadboard holes.
+  // Vertical strip continuity: T<col>_A == T<col>_C == T<col> (row e); B<col> (row f) == B<col>_H == B<col>_J.
   for (let col = 0; col < 12; col++) {
-    const x = -55.88 + col * 10.16;
     const stripNum = (col + 1) * 5;
+    const x = -74.93 + (stripNum - 1) * 2.54;
     pins.push(
       {
-        pinId: `T${stripNum}`,
-        label: `Col ${stripNum} (a-e)`,
+        pinId: `T${stripNum}_A`,
+        label: `Col ${stripNum}a (Top a-e)`,
         types: ['passive'],
-        position3d: [x, topY, -6.35],
-        position2d: { x: 20 + col * 18, y: 50, side: 'top' },
+        position3d: [x, topY, -13.97],
+        position2d: { x: 18 + col * 18, y: 36, side: 'top' },
+      },
+      {
+        pinId: `T${stripNum}_C`,
+        label: `Col ${stripNum}c (Top a-e)`,
+        types: ['passive'],
+        position3d: [x, topY, -8.89],
+        position2d: { x: 18 + col * 18, y: 48, side: 'top' },
+      },
+      {
+        pinId: `T${stripNum}`,
+        label: `Col ${stripNum}e (Top a-e)`,
+        types: ['passive'],
+        position3d: [x, topY, -3.81],
+        position2d: { x: 18 + col * 18, y: 60, side: 'top' },
       },
       {
         pinId: `B${stripNum}`,
-        label: `Col ${stripNum} (f-j)`,
+        label: `Col ${stripNum}f (Bot f-j)`,
         types: ['passive'],
-        position3d: [x, topY, 6.35],
-        position2d: { x: 20 + col * 18, y: 90, side: 'bottom' },
+        position3d: [x, topY, 3.81],
+        position2d: { x: 18 + col * 18, y: 80, side: 'bottom' },
+      },
+      {
+        pinId: `B${stripNum}_H`,
+        label: `Col ${stripNum}h (Bot f-j)`,
+        types: ['passive'],
+        position3d: [x, topY, 8.89],
+        position2d: { x: 18 + col * 18, y: 92, side: 'bottom' },
+      },
+      {
+        pinId: `B${stripNum}_J`,
+        label: `Col ${stripNum}j (Bot f-j)`,
+        types: ['passive'],
+        position3d: [x, topY, 13.97],
+        position2d: { x: 18 + col * 18, y: 104, side: 'bottom' },
       }
     );
   }

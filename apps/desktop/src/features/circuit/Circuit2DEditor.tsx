@@ -195,7 +195,6 @@ export function Circuit2DEditor() {
     if (!activeWorkspace) return [];
     const opts: Array<{ value: string; label: string }> = [];
     for (const comp of activeWorkspace.circuit.components) {
-      if (comp.componentId.startsWith('breadboard.')) continue;
       const def = getComponentDefinition(comp.componentId);
       if (!def) continue;
       for (const pin of def.pins) {

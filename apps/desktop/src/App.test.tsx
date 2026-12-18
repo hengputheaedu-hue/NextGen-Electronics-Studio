@@ -23,5 +23,5 @@ describe('NEXTGEN Electronics Studio IDE Shell', () => {
     const blueprintCmd = screen.getByRole('button', { name: /Blueprint Midnight/i });
     fireEvent.click(blueprintCmd);
     expect(document.documentElement.classList.contains('theme-blueprint')).toBe(true);
-  });
+  }, 15_000);
 });

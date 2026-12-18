@@ -35,9 +35,14 @@ export function MiniSchematicSvg({
   className?: string;
   lightMode?: boolean;
 }) {
-  // Filter out pure breadboard background when plotting compact schematic boxes so active parts stand out
+  // Include breadboard when it participates in explicit wires; omit only if completely unwired
+  const wiredIds = new Set<string>();
+  for (const conn of circuit.connections) {
+    wiredIds.add(conn.from.instanceId);
+    wiredIds.add(conn.to.instanceId);
+  }
   const activeParts = circuit.components.filter(
-    (c) => !c.componentId.startsWith('breadboard.')
+    (c) => !c.componentId.startsWith('breadboard.') || wiredIds.has(c.instanceId)
   );
   const parts = activeParts.length > 0 ? activeParts : circuit.components;
 

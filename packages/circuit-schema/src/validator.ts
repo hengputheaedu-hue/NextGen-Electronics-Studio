@@ -84,7 +84,7 @@ export function buildNetlist(
         });
       }
 
-      // Breadboard internal power rail buses
+      // Breadboard internal horizontal power rails & vertical 5-hole terminal strips (a-e, f-j)
       if (comp.componentId === 'breadboard.full_830') {
         const groups = ['RAIL_TOP_POS_', 'RAIL_TOP_NEG_', 'RAIL_BOT_POS_', 'RAIL_BOT_NEG_'];
         for (const prefix of groups) {
@@ -94,6 +94,21 @@ export function buildNetlist(
               pinKey(comp.instanceId, matching[0].pinId),
               pinKey(comp.instanceId, matching[i].pinId)
             );
+          }
+        }
+
+        const stripGroups = new Map<string, string[]>();
+        for (const p of def.pins) {
+          const match = /^([TB]\d+)(?:_[A-J])?$/.exec(p.pinId);
+          if (!match) continue;
+          const stripKey = match[1];
+          const list = stripGroups.get(stripKey) ?? [];
+          list.push(p.pinId);
+          stripGroups.set(stripKey, list);
+        }
+        for (const pinIds of stripGroups.values()) {
+          for (let i = 1; i < pinIds.length; i++) {
+            union(pinKey(comp.instanceId, pinIds[0]), pinKey(comp.instanceId, pinIds[i]));
           }
         }
       }

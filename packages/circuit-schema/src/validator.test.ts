@@ -112,6 +112,42 @@ describe('Circuit Electrical Netlist & Validation Engine', () => {
     );
   });
 
+  it('merges vertical breadboard 5-hole strips (T15_A == T15_C == T15) while isolating top from bottom (B15)', () => {
+    const circuit = makeBaseUnoCircuit();
+    circuit.components.push({
+      instanceId: 'bb-1',
+      componentId: 'breadboard.full_830',
+      label: 'BB1',
+      transform3d: { position: [80, 0, 0], rotation: [0, 0, 0] },
+      position2d: { x: 300, y: 0 },
+      properties: {},
+      locked: false,
+    });
+    circuit.connections.push(
+      {
+        connectionId: 'w1',
+        from: { instanceId: 'mcu-1', pinId: '5V' },
+        to: { instanceId: 'bb-1', pinId: 'T15_A' },
+        color: '#ef4444',
+        waypoints3d: [],
+        signalType: 'power',
+      },
+      {
+        connectionId: 'w2',
+        from: { instanceId: 'bb-1', pinId: 'T15' },
+        to: { instanceId: 'mcu-1', pinId: 'GND_1' },
+        color: '#1e293b',
+        waypoints3d: [],
+        signalType: 'ground',
+      }
+    );
+
+    const { issues } = validateCircuit(circuit, MVP_COMPONENT_MAP);
+    expect(issues.some((i) => i.code === 'POWER_GROUND_SHORT' && i.severity === 'error')).toBe(
+      true
+    );
+  });
+
   it('detects incompatible 5V to 3.3V power rail short', () => {
     const circuit = makeBaseUnoCircuit();
     circuit.connections.push({

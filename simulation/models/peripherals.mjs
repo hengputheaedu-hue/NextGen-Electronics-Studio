@@ -274,7 +274,7 @@ export class CircuitPeripheralEvaluator {
       // Ensure canonical breadboard rail pins even if componentDefsJson was omitted
       if (comp.componentId === 'breadboard.full_830') {
         for (const prefix of BREADBOARD_RAIL_PREFIXES) {
-          for (let tap = 1; tap <= 3; tap++) {
+          for (let tap = 1; tap <= 6; tap++) {
             ensurePin(comp.instanceId, `${prefix}${tap}`, comp, null);
           }
         }
@@ -346,7 +346,7 @@ export class CircuitPeripheralEvaluator {
     for (const comp of this.circuit.components) {
       if (!comp || typeof comp.instanceId !== 'string') continue;
 
-      // Breadboard internal horizontal power rails
+      // Breadboard internal horizontal power rails & vertical terminal strips (T<col>_*, B<col>_*)
       if (comp.componentId === 'breadboard.full_830') {
         const compPins = [];
         for (const rec of pinRecords.values()) {
@@ -358,6 +358,20 @@ export class CircuitPeripheralEvaluator {
           const matching = compPins.filter((pid) => pid.startsWith(prefix));
           for (let i = 1; i < matching.length; i++) {
             union(pinKey(comp.instanceId, matching[0]), pinKey(comp.instanceId, matching[i]));
+          }
+        }
+        const stripGroups = new Map();
+        for (const pid of compPins) {
+          const match = /^([TB]\d+)(?:_[A-J])?$/.exec(pid);
+          if (!match) continue;
+          const key = match[1];
+          const list = stripGroups.get(key) ?? [];
+          list.push(pid);
+          stripGroups.set(key, list);
+        }
+        for (const pinIds of stripGroups.values()) {
+          for (let i = 1; i < pinIds.length; i++) {
+            union(pinKey(comp.instanceId, pinIds[0]), pinKey(comp.instanceId, pinIds[i]));
           }
         }
       }
